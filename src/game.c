@@ -14,6 +14,8 @@ int saveGame(const GameState *game, const GameConfig *config)
 {
     if (!game || !config) return 0;
 
+    /* A resumed game goes back into its own slot. A new game takes an
+     * empty (or unreadable) slot, otherwise it replaces the oldest save. */
     int slot = config->save_slot;
     if (slot < 1 || slot > SAVE_SLOTS) {
         time_t oldest = 0;
@@ -62,13 +64,14 @@ int loadGame(GameState *game, GameConfig *config)
     SaveInfo saves[SAVE_SLOTS];
     int count = 0;
 
+    /* Read every slot, keeping the list sorted newest first. */
     for (int s = 1; s <= SAVE_SLOTS; s++) {
         char path[64];
         SaveInfo info;
         save_slot_path(s, path, sizeof path);
         if (load_game_file(path, &info.game, &info.history, info.names,
                            &info.ai_mode, &info.ai_difficulty, &info.saved_at) != 1) {
-            continue;
+            continue;   /* empty or corrupted slot */
         }
         info.slot = s;
         int i = count++;
@@ -125,6 +128,7 @@ void gameInputs(GameState *game, GameConfig *config)
         return;
     }
 
+    /* The leaderboard is shown here, then the menu comes back. */
     while (1) {
         printf("Connect 4 Game\n");
         printf("1. New Game\n");
@@ -176,7 +180,7 @@ void gameInputs(GameState *game, GameConfig *config)
     if (sizeChoice == 1) {
         game->rows = 6;
         game->cols = 7;
-        game->win_length = 4;
+        game->win_length = 4;   /* classic rules, no need to ask */
     } else {
         printf("Rows (%d-%d): ", MIN_SIZE, MAX_SIZE);
         game->rows = terminal_read_int();
@@ -256,6 +260,7 @@ void gameInputs(GameState *game, GameConfig *config)
         }
     }
 
+    /* Names are shown in prompts and in the saved games list. */
     if (config->ai_mode == 1) {
         printf("\nPlayer 1 (X) name (Enter for \"Player 1\"): ");
         if (!terminal_read_name(config->names[PLAYER_ONE], NAME_LEN,
@@ -295,6 +300,9 @@ void gameInputs(GameState *game, GameConfig *config)
     config->history = (MoveHistory){0};
 }
 
+/* Applies a move and writes a sentence about it into msg, so it can be shown
+ * under the board after the screen is cleared. Power-ups stand out with ***.
+ * Returns false (and changes nothing) if the move isn't allowed. */
 static bool playMove(GameState *game, MoveHistory *history, Move move,
                      const char *who, char *msg, size_t size)
 {
@@ -318,6 +326,8 @@ static bool playMove(GameState *game, MoveHistory *history, Move move,
     return true;
 }
 
+/* Undos the current player can still use now; 0 hides the option.
+ * An undo needs two moves to take back: your own and the reply to it. */
 static int undosLeft(const GameState *game, const MoveHistory *history)
 {
     if (history->count < 2) return 0;
@@ -325,7 +335,11 @@ static int undosLeft(const GameState *game, const MoveHistory *history)
     return left > 0 ? left : 0;
 }
 
-tatic void playerLabel(const GameConfig *config, int player,
+/* Takes back the current player's last move and the reply after it, so it is
+ * their turn again in the position before their move. Power-ups can't be
+ * taken back. Returns false (and changes nothing) if the undo isn't allowed. */
+/* "Ali (X)": the name and disc shown in prompts and messages. */
+static void playerLabel(const GameConfig *config, int player,
                         char *out, size_t size)
 {
     snprintf(out, size, "%s (%c)", config->names[player],
@@ -352,6 +366,7 @@ static bool undoMove(GameState *game, GameConfig *config, char *msg,
     history->count = n - 2;
     history->undos_used[game->current_player]++;
 
+    /* Say exactly which two discs came off, newest first. */
     int me = game->current_player;
     int them = me == PLAYER_ONE ? PLAYER_TWO : PLAYER_ONE;
     char meName[32], themName[32];
@@ -367,11 +382,16 @@ static bool undoMove(GameState *game, GameConfig *config, char *msg,
     return true;
 }
 
+/* Asks the current player for a move until there is something to redraw.
+ * Wrong input, a refused undo or a failed save are answered right under the
+ * prompt and asked again, so the board is never printed a second time.
+ * Returns the move, or col -1 (input closed), -2 (saved, quit) or -4
+ * (undo done; msg says what was removed). */
 static Move askMove(GameState *game, GameConfig *config, char *msg, size_t size)
 {
     while (1) {
         Move move = terminal_read_move(game, undosLeft(game, &config->history));
-        if (move.col == -3) continue;
+        if (move.col == -3) continue;                       /* invalid input */
         if (move.col == -2 && !saveGame(game, config)) continue;
         if (move.col == -4 && !undoMove(game, config, msg, size)) continue;
         return move;
@@ -384,9 +404,10 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         return;
     }
 
-    char last[192] = "";
+    char last[192] = "";   /* what happened on the previous move */
 
     while (!config->win && !config->tie) {
+        /* Wipe the screen and scrollback so only one board is ever shown. */
         terminal_clear_screen();
         terminal_print_board(game);
         if (last[0]) printf("%s\n", last);
@@ -414,12 +435,12 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         printf("%s turn:\n", who);
 
         Move move = askMove(game, config, last, sizeof last);
-        if (move.col == -1) return;
-        if (move.col == -2) {
+        if (move.col == -1) return;              /* input closed */
+        if (move.col == -2) {                    /* saved, quit */
             printf("Exiting...\n");
             return;
         }
-        if (move.col == -4) continue;
+        if (move.col == -4) continue;            /* undone: redraw */
         playMove(game, &config->history, move, who, last, sizeof last);
     }
 }
@@ -439,12 +460,13 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         srand((unsigned int)time(NULL));
     }
 
-    char last[192] = "";
+    char last[192] = "";   /* what happened on the previous move */
     char me[32], ai[32];
     playerLabel(config, PLAYER_ONE, me, sizeof me);
     playerLabel(config, PLAYER_TWO, ai, sizeof ai);
 
     while (!config->win && !config->tie) {
+        /* Wipe the screen and scrollback so only one board is ever shown. */
         terminal_clear_screen();
         terminal_print_board(game);
         if (last[0]) printf("%s\n", last);
@@ -467,12 +489,12 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         if (game->current_player == PLAYER_ONE) {
             printf("%s turn:\n", me);
             Move move = askMove(game, config, last, sizeof last);
-            if (move.col == -1) return;
-            if (move.col == -2) {
+            if (move.col == -1) return;          /* input closed */
+            if (move.col == -2) {                /* saved, quit */
                 printf("Exiting...\n");
                 return;
             }
-            if (move.col == -4) continue;
+            if (move.col == -4) continue;        /* undone: redraw */
             playMove(game, &config->history, move, me, last, sizeof last);
         } else {
             printf("%s turn:\n", ai);
@@ -505,6 +527,8 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
     }
 }
 
+/* Adds a finished game to the leaderboard: points, wins/losses/draws and
+ * win streaks for each human player. The Computer isn't ranked. */
 static void recordResults(const GameState *game, const GameConfig *config)
 {
     int winner = rules_check_winner(game);
@@ -556,10 +580,12 @@ int main(void)
             uiHumanvsAI(&game, &config);
         }
 
+        /* Saved and quit (or input closed): stop here. */
         if (!config.win && !config.tie) {
             return 0;
         }
 
+        /* A resumed game that has now finished no longer needs its save. */
         if (config.save_slot > 0) {
             char path[64];
             save_slot_path(config.save_slot, path, sizeof path);
