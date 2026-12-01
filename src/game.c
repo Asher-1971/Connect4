@@ -294,3 +294,26 @@ void gameInputs(GameState *game, GameConfig *config)
     terminal_init_board(game);
     config->history = (MoveHistory){0};
 }
+
+static bool playMove(GameState *game, MoveHistory *history, Move move,
+                     const char *who, char *msg, size_t size)
+{
+    GameState before = *game;
+    if (move.col < 0 || history->count >= MAX_MOVES ||
+        !rules_apply_move(game, move, game)) {
+        return false;
+    }
+    history->moves[history->count++] = move;
+
+    if (move.type == MOVE_NORMAL) {
+        snprintf(msg, size, "%s dropped a disc in column %d.",
+                 who, move.col + 1);
+    } else {
+        int cleared = before.piece_count - game->piece_count;
+        snprintf(msg, size,
+                 "*** %s used %s on column %d and cleared %d disc%s! ***",
+                 who, move.type == MOVE_BOMB ? "a BOMB" : "an ANVIL",
+                 move.col + 1, cleared, cleared == 1 ? "" : "s");
+    }
+    return true;
+}
