@@ -324,3 +324,45 @@ static int undosLeft(const GameState *game, const MoveHistory *history)
     int left = rules_undo_limit(game) - history->undos_used[game->current_player];
     return left > 0 ? left : 0;
 }
+
+tatic void playerLabel(const GameConfig *config, int player,
+                        char *out, size_t size)
+{
+    snprintf(out, size, "%s (%c)", config->names[player],
+             player == PLAYER_ONE ? 'X' : 'O');
+}
+
+static bool undoMove(GameState *game, GameConfig *config, char *msg,
+                     size_t size)
+{
+    MoveHistory *history = &config->history;
+    int n = history->count;
+    if (history->moves[n - 1].type != MOVE_NORMAL ||
+        history->moves[n - 2].type != MOVE_NORMAL) {
+        printf("You can't undo a power-up.\n");
+        return false;
+    }
+
+    GameState replayed;
+    if (!rules_replay(game, history->moves, n - 2, &replayed)) {
+        printf("Undo failed.\n");
+        return false;
+    }
+    *game = replayed;
+    history->count = n - 2;
+    history->undos_used[game->current_player]++;
+
+    int me = game->current_player;
+    int them = me == PLAYER_ONE ? PLAYER_TWO : PLAYER_ONE;
+    char meName[32], themName[32];
+    playerLabel(config, me, meName, sizeof meName);
+    playerLabel(config, them, themName, sizeof themName);
+    int left = rules_undo_limit(game) - history->undos_used[me];
+    snprintf(msg, size,
+             "<< UNDO >> Removed %s's disc in column %d and %s's disc in "
+             "column %d. %s has %d undo%s left.",
+             themName, history->moves[n - 1].col + 1,
+             meName, history->moves[n - 2].col + 1,
+             meName, left, left == 1 ? "" : "s");
+    return true;
+}
