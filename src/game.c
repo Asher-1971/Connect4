@@ -46,3 +46,13 @@ int saveGame(const GameState *game, const GameConfig *config)
     printf("Game saved to slot %d.\n", slot);
     return 1;
 }
+
+typedef struct {
+    GameState game;
+    MoveHistory history;
+    char names[MAX_PLAYERS + 1][NAME_LEN];
+    int ai_mode;
+    int ai_difficulty;
+    int slot;
+    time_t saved_at;
+} SaveInfo;
