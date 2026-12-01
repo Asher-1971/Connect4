@@ -68,3 +68,26 @@ void terminal_init_board(GameState *game) {
         game->anvil_used[i] = false;
     }
 }
+
+void terminal_print_board(const GameState *game) {
+    if (!game) return;
+
+    //Two-digit column numbers need wider cells so pieces stay lined up//
+    int width = game->cols > 9 ? 3 : 2;
+
+    for (int c = 0; c < game->cols; c++) {
+        printf("%-*d", width, c + 1);
+    }
+    printf("\n");
+
+    for (int r = game->rows - 1; r >= 0; r--) {
+        for (int c = 0; c < game->cols; c++) {
+            char piece = game->board[r][c] == P1 ? 'X'
+                       : game->board[r][c] == P2 ? 'O'
+                       : '.';
+            printf("%-*c", width, piece);
+        }
+        printf("\n");
+    }
+}
+
