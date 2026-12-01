@@ -91,3 +91,22 @@ void terminal_print_board(const GameState *game) {
     }
 }
 
+void terminal_clear_screen(void) {
+#ifdef _WIN32
+    static bool ready = false;
+    if (!ready) {
+        HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD mode;
+        if (GetConsoleMode(out, &mode)) {
+            SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+        ready = true;
+    }
+#endif
+    //2J = clear screen, 3J = clear scrollback, H = cursor to top left//
+    printf("\033[2J\033[3J\033[H");
+    fflush(stdout);
+}
+
+
+
