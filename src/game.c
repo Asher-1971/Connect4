@@ -504,3 +504,42 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         }
     }
 }
+
+static void recordResults(const GameState *game, const GameConfig *config)
+{
+    int winner = rules_check_winner(game);
+    bool draw = config->tie || winner == 3 || winner == 0;
+    int multiplier = config->ai_mode == 2 ? config->ai_difficulty : 1;
+    int humans = config->ai_mode == 2 ? 1 : 2;
+
+    printf("\n");
+    for (int p = PLAYER_ONE; p <= humans; p++) {
+        int result = draw ? RESULT_DRAW
+                   : winner == p ? RESULT_WIN : RESULT_LOSS;
+        int points = 0;
+        char explain[96] = "";
+        if (result == RESULT_WIN) {
+            points = stats_win_points(game, multiplier,
+                                      config->history.undos_used[p],
+                                      explain, sizeof explain);
+        } else if (result == RESULT_DRAW) {
+            points = DRAW_POINTS;
+        }
+
+        PlayerStats ps;
+        if (!stats_record(LEADERBOARD_FILE, config->names[p], result, points,
+                          &ps)) {
+            printf("Couldn't update the leaderboard.\n");
+            continue;
+        }
+        printf("%s: +%d points", config->names[p], points);
+        if (explain[0]) printf("  %s", explain);
+        printf("\n   Total %d, win streak %d (best %d)\n",
+               (int)ps.score, (int)ps.current_streak, (int)ps.best_streak);
+    }
+}
+
+int main(void)
+{
+
+}
