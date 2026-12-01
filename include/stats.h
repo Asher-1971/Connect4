@@ -31,7 +31,6 @@
 #define DRAW_POINTS 20
 #define UNDO_PENALTY 10
 #define MIN_WIN_POINTS 10
-#define NAME_LEN 16
 
 typedef struct {
     char name[NAME_LEN];
