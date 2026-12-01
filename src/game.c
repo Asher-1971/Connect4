@@ -541,5 +541,43 @@ static void recordResults(const GameState *game, const GameConfig *config)
 
 int main(void)
 {
+    while (1) {
+        GameState game = {0};
+        GameConfig config = {0};
+        gameInputs(&game, &config);
 
+        if (config.menu_choice == 0) {
+            return 0;
+        }
+
+        if (config.ai_mode == 1) {
+            uiHumanvsHuman(&game, &config);
+        } else if (config.ai_mode == 2) {
+            uiHumanvsAI(&game, &config);
+        }
+
+        if (!config.win && !config.tie) {
+            return 0;
+        }
+
+        if (config.save_slot > 0) {
+            char path[64];
+            save_slot_path(config.save_slot, path, sizeof path);
+            remove(path);
+        }
+
+        recordResults(&game, &config);
+
+        printf("\nPlay again?\n1. Yes\n2. No\nEnter your choice: ");
+        int again = terminal_read_int();
+        while (again != 1 && again != 2) {
+            if (again == -1) return 0;
+            printf("Enter 1 or 2: ");
+            again = terminal_read_int();
+        }
+        if (again == 2) {
+            return 0;
+        }
+        printf("\n");
+    }
 }
