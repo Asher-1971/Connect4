@@ -108,5 +108,43 @@ void terminal_clear_screen(void) {
     fflush(stdout);
 }
 
+static char *read_line(char *buf, size_t size) {
+    while (1) {
+        if (!fgets(buf, (int)size, stdin)) return NULL;
+        if (strchr(buf, '\n')) break;
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {}
+        if (ch == EOF) return NULL;
+        printf("Too long, try again: ");
+    }
+    char *start = buf;
+    while (isspace((unsigned char)*start)) start++;
+    char *end = start + strlen(start);
+    while (end > start && isspace((unsigned char)end[-1])) *--end = '\0';
+    return start;
+}
+
+int terminal_read_name(char *out, size_t size, const char *fallback) {
+    char line[128];
+    while (1) {
+        char *input = read_line(line, sizeof line);
+        if (!input) return 0;
+        if (input[0] == '\0') {               /* just Enter: use the default */
+            snprintf(out, size, "%s", fallback);
+            return 1;
+        }
+        size_t len = strlen(input);
+        bool ok = len < size;
+        for (size_t i = 0; ok && i < len; i++) {
+            if (!isprint((unsigned char)input[i])) ok = false;
+        }
+        if (ok) {
+            memcpy(out, input, len + 1);
+            return 1;
+        }
+        printf("Names can be up to %d letters, numbers or spaces: ",
+               (int)size - 1);
+    }
+}
 
 
