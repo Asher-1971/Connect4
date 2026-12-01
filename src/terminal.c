@@ -45,3 +45,26 @@ int terminal_read_int(void) {
     }
 }
 
+int terminal_validate_board_size(int size) {
+    return size >= MIN_SIZE && size <= MAX_SIZE;
+}
+
+void terminal_init_board(GameState *game) {
+    if (!game || !terminal_validate_board_size(game->rows) ||
+        !terminal_validate_board_size(game->cols)) {
+        return;
+    }
+
+    for (int r = 0; r < game->rows; r++) {
+        for (int c = 0; c < game->cols; c++) {
+            game->board[r][c] = EMPTY;
+        }
+    }
+    game->piece_count = 0;
+    game->move_count = 0;
+    game->current_player = PLAYER_ONE;
+    for (int i = 0; i <= MAX_PLAYERS; i++) {
+        game->bomb_used[i] = false;
+        game->anvil_used[i] = false;
+    }
+}
