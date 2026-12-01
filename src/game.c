@@ -366,3 +366,14 @@ static bool undoMove(GameState *game, GameConfig *config, char *msg,
              meName, left, left == 1 ? "" : "s");
     return true;
 }
+
+static Move askMove(GameState *game, GameConfig *config, char *msg, size_t size)
+{
+    while (1) {
+        Move move = terminal_read_move(game, undosLeft(game, &config->history));
+        if (move.col == -3) continue;
+        if (move.col == -2 && !saveGame(game, config)) continue;
+        if (move.col == -4 && !undoMove(game, config, msg, size)) continue;
+        return move;
+    }
+}
