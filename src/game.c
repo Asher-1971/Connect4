@@ -377,3 +377,50 @@ static Move askMove(GameState *game, GameConfig *config, char *msg, size_t size)
         return move;
     }
 }
+
+void uiHumanvsHuman(GameState *game, GameConfig *config)
+{
+    if (!game || !config) {
+        return;
+    }
+
+    char last[192] = "";
+
+    while (!config->win && !config->tie) {
+        terminal_clear_screen();
+        terminal_print_board(game);
+        if (last[0]) printf("%s\n", last);
+
+        int winner = rules_check_winner(game);
+        if (winner == 3) {
+            printf("It's a draw!\n");
+            config->tie = true;
+            break;
+        } else if (winner != 0) {
+            char winnerName[32];
+            playerLabel(config, winner, winnerName, sizeof winnerName);
+            printf("%s wins!\n", winnerName);
+            config->win = true;
+            break;
+        }
+        if (rules_is_draw(game)) {
+            printf("It's a draw!\n");
+            config->tie = true;
+            break;
+        }
+
+        char who[32];
+        playerLabel(config, game->current_player, who, sizeof who);
+        printf("%s turn:\n", who);
+
+        Move move = askMove(game, config, last, sizeof last);
+        if (move.col == -1) return;
+        if (move.col == -2) {
+            printf("Exiting...\n");
+            return;
+        }
+        if (move.col == -4) continue;
+        playMove(game, &config->history, move, who, last, sizeof last);
+    }
+}
+
