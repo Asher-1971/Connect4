@@ -424,3 +424,83 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
     }
 }
 
+void uiHumanvsAI(GameState *game, GameConfig *config)
+{
+    if (!game || !config) {
+        return;
+    }
+
+    int difficulty = config->ai_difficulty;
+    if (difficulty < AI_EASY || difficulty > AI_HARD) {
+        difficulty = AI_NORMAL;
+    }
+
+    if (difficulty == AI_EASY) {
+        srand((unsigned int)time(NULL));
+    }
+
+    char last[192] = "";
+    char me[32], ai[32];
+    playerLabel(config, PLAYER_ONE, me, sizeof me);
+    playerLabel(config, PLAYER_TWO, ai, sizeof ai);
+
+    while (!config->win && !config->tie) {
+        terminal_clear_screen();
+        terminal_print_board(game);
+        if (last[0]) printf("%s\n", last);
+
+        int winner = rules_check_winner(game);
+        if (winner == 3 || rules_is_draw(game)) {
+            printf("It's a draw!\n");
+            config->tie = true;
+            break;
+        } else if (winner == P1) {
+            printf("%s wins!\n", me);
+            config->win = true;
+            break;
+        } else if (winner == P2) {
+            printf("%s wins!\n", ai);
+            config->win = true;
+            break;
+        }
+
+        if (game->current_player == PLAYER_ONE) {
+            printf("%s turn:\n", me);
+            Move move = askMove(game, config, last, sizeof last);
+            if (move.col == -1) return;
+            if (move.col == -2) {
+                printf("Exiting...\n");
+                return;
+            }
+            if (move.col == -4) continue;
+            playMove(game, &config->history, move, me, last, sizeof last);
+        } else {
+            printf("%s turn:\n", ai);
+
+            if (difficulty == AI_EASY) {
+                Move valid[MAX_DIM * 3];
+                int validCount = 0;
+                for (int c = 0; c < game->cols; c++) {
+                    Move candidates[] = {
+                        {c, MOVE_NORMAL},
+                        {c, MOVE_BOMB},
+                        {c, MOVE_ANVIL}
+                    };
+                    for (int t = 0; t < 3; t++) {
+                        if (rules_is_valid_move(game, candidates[t])) {
+                            valid[validCount++] = candidates[t];
+                        }
+                    }
+                }
+                Move move = validCount > 0
+                    ? valid[rand() % validCount]
+                    : (Move){-1, MOVE_NORMAL};
+                playMove(game, &config->history, move, ai, last, sizeof last);
+            } else {
+                int timeBudget = (difficulty == AI_NORMAL) ? 100 : 1000;
+                Move move = find_best_move(game, timeBudget);
+                playMove(game, &config->history, move, ai, last, sizeof last);
+            }
+        }
+    }
+}
