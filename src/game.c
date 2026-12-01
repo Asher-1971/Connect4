@@ -118,3 +118,179 @@ int loadGame(GameState *game, GameConfig *config)
     printf("\n");
     return 1;
 }
+
+void gameInputs(GameState *game, GameConfig *config)
+{
+    if (!game || !config) {
+        return;
+    }
+
+    while (1) {
+        printf("Connect 4 Game\n");
+        printf("1. New Game\n");
+        printf("2. Resume Game\n");
+        printf("3. Leaderboard\n");
+        printf("0. Exit\n");
+        printf("Enter your choice: ");
+
+        config->menu_choice = terminal_read_int();
+        while (config->menu_choice < 0 || config->menu_choice > 3) {
+            if (config->menu_choice == -1) {
+                return;
+            }
+            printf("Enter 0-3: ");
+            config->menu_choice = terminal_read_int();
+        }
+        if (config->menu_choice == 0) {
+            return;
+        }
+        if (config->menu_choice != 3) {
+            break;
+        }
+        stats_show_leaderboard(LEADERBOARD_FILE);
+        printf("\n");
+    }
+
+    if (config->menu_choice == 2) {
+        if (loadGame(game, config)) {
+            return;
+        }
+        printf("Starting a new game.\n");
+        config->menu_choice = 1;
+    }
+
+    printf("\nBoard size:\n");
+    printf("1. Classic 6x7\n");
+    printf("2. Custom size\n");
+    printf("Enter your choice: ");
+
+    int sizeChoice = terminal_read_int();
+    while (sizeChoice < 1 || sizeChoice > 2) {
+        if (sizeChoice == -1) {
+            return;
+        }
+        printf("Enter 1 or 2: ");
+        sizeChoice = terminal_read_int();
+    }
+
+    if (sizeChoice == 1) {
+        game->rows = 6;
+        game->cols = 7;
+        game->win_length = 4;
+    } else {
+        printf("Rows (%d-%d): ", MIN_SIZE, MAX_SIZE);
+        game->rows = terminal_read_int();
+        while (!terminal_validate_board_size(game->rows)) {
+            if (game->rows == -1) {
+                return;
+            }
+            printf("Invalid rows. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
+            game->rows = terminal_read_int();
+        }
+
+        printf("Columns (%d-%d): ", MIN_SIZE, MAX_SIZE);
+        game->cols = terminal_read_int();
+        while (!terminal_validate_board_size(game->cols)) {
+            if (game->cols == -1) {
+                return;
+            }
+            printf("Invalid columns. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
+            game->cols = terminal_read_int();
+        }
+
+        printf("Win length (4 or 5): ");
+        game->win_length = terminal_read_int();
+        while (game->win_length < 4 || game->win_length > 5 ||
+               (game->win_length > game->rows && game->win_length > game->cols)) {
+            if (game->win_length == -1) {
+                return;
+            }
+            printf("Invalid win length. Enter 4 or 5: ");
+            game->win_length = terminal_read_int();
+        }
+    }
+
+    printf("\nPower-ups:\n");
+    printf("1. Off (classic rules)\n");
+    printf("2. On (one bomb and one anvil each)\n");
+    printf("Enter your choice: ");
+
+    int powerChoice = terminal_read_int();
+    while (powerChoice < 1 || powerChoice > 2) {
+        if (powerChoice == -1) {
+            return;
+        }
+        printf("Enter 1 or 2: ");
+        powerChoice = terminal_read_int();
+    }
+    game->powerups = (powerChoice == 2);
+
+    printf("\nChoose game mode:\n");
+    printf("1. Human vs Human\n");
+    printf("2. Human vs AI\n");
+    printf("Enter your choice: ");
+
+    config->ai_mode = terminal_read_int();
+    while (config->ai_mode < 1 || config->ai_mode > 2) {
+        if (config->ai_mode == -1) {
+            return;
+        }
+        printf("Enter 1 or 2: ");
+        config->ai_mode = terminal_read_int();
+    }
+
+    if (config->ai_mode == 2) {
+        printf("\nChoose AI difficulty:\n");
+        printf("1. Easy\n");
+        printf("2. Normal\n");
+        printf("3. Hard\n");
+        printf("Enter difficulty: ");
+
+        config->ai_difficulty = terminal_read_int();
+        while (config->ai_difficulty < AI_EASY || config->ai_difficulty > AI_HARD) {
+            if (config->ai_difficulty == -1) {
+                return;
+            }
+            printf("Enter 1, 2, or 3: ");
+            config->ai_difficulty = terminal_read_int();
+        }
+    }
+
+    if (config->ai_mode == 1) {
+        printf("\nPlayer 1 (X) name (Enter for \"Player 1\"): ");
+        if (!terminal_read_name(config->names[PLAYER_ONE], NAME_LEN,
+                                "Player 1")) {
+            config->ai_mode = 0;
+            return;
+        }
+        printf("Player 2 (O) name (Enter for \"Player 2\"): ");
+        while (1) {
+            if (!terminal_read_name(config->names[PLAYER_TWO], NAME_LEN,
+                                    "Player 2")) {
+                config->ai_mode = 0;
+                return;
+            }
+            if (!stats_same_name(config->names[PLAYER_ONE],
+                          config->names[PLAYER_TWO])) {
+                break;
+            }
+            printf("Pick a different name from Player 1: ");
+        }
+    } else {
+        printf("\nYour name (Enter for \"Player\"): ");
+        if (!terminal_read_name(config->names[PLAYER_ONE], NAME_LEN,
+                                "Player")) {
+            config->ai_mode = 0;
+            return;
+        }
+        snprintf(config->names[PLAYER_TWO], NAME_LEN, "Computer");
+    }
+
+    config->win = false;
+    config->tie = false;
+    game->move_count = 0;
+    game->piece_count = 0;
+    game->current_player = PLAYER_ONE;
+    terminal_init_board(game);
+    config->history = (MoveHistory){0};
+}
