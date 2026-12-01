@@ -317,3 +317,10 @@ static bool playMove(GameState *game, MoveHistory *history, Move move,
     }
     return true;
 }
+
+static int undosLeft(const GameState *game, const MoveHistory *history)
+{
+    if (history->count < 2) return 0;
+    int left = rules_undo_limit(game) - history->undos_used[game->current_player];
+    return left > 0 ? left : 0;
+}
