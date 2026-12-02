@@ -25,13 +25,14 @@ The regular Connect 4 game has certain restrictions, such as being confined to 6
 ## Key Components
 
 ### Game Modes
-- **Player vs. Player (PvP):** Two-player local mode with customizable names and unique disc icons.
-- **Player vs. Computer (PvC):** Single-player mode with two AI difficulty levels:
-  - **Easy:** Randomly selects valid columns.
-  - **Medium:** Analyzes the board in order to make immediate moves leading to a win or preventing opponent from winning.
+- **Player vs. Player (PvP):** Two-player local mode with customizable names. The players use `X` and `O`.
+- **Player vs. Computer (PvC):** Single-player mode with three AI difficulty levels:
+  - **Easy:** Randomly selects a legal move.
+  - **Normal:** Uses the negamax search with a 100 ms search budget.
+  - **Hard:** Uses the same search with a 1000 ms search budget.
 
 ### Customization & Rules
-- **Dynamic Grid Settings:** Configure grid sizes (such as 8x9, 10x10) and select number of discs for winning sequence (4 or 5 discs).
+- **Custom Grid Settings:** Choose a board from 4x4 to 20x20 and, on custom boards, a winning sequence of 4 or 5 discs. The board uses fixed-size arrays.
 - **Power-Ups:** Unique discs to use once per game:
   - **Bomb Disc:** Removes surrounding discs when placed.
   - **Anvil Disc:** Removes an entire column when placed.
@@ -39,7 +40,7 @@ The regular Connect 4 game has certain restrictions, such as being confined to 6
 
 ### Saving & Progression
 - **Scoring & Best Streaks:** Points scored depend on board size, effectiveness of moves and difficulty of AI. Saves both best and all time win streaks.
-- **Saving & Loading Games:** Ability to serialize current game and continue playing later sessions.
+- **Saving & Loading Games:** Save unfinished games to one of five slots and resume them later. Saves include move history so the game can be validated and undo can continue after loading.
 - **Leaderboard & History:** Save statistics on persistent storage including total wins, losses, scores, and best streaks.
 
 ---
@@ -50,10 +51,10 @@ The program employs the standard C libraries such as stdio.h, string.h, time.h, 
 
 | Concept | Implementation |
 | :--- | :--- |
-| **Dynamic Memory Allocation** | Dynamically creates two-dimensional array boards based on user-defined numbers of rows and columns. |
-| **Recursion** | Line counting function scans rows, columns, and diagonals dynamically regardless of board size and win length. |
-| **Structure and Pointers** | Bundles player information, match status, and moves performed. |
-| **File Handling** | Performs data handling for saved matches, match logs, and game ranking. |
+| **Fixed-size board storage** | Stores boards up to 20x20 in `GameState`; dimensions are selected per game. |
+| **Recursive search** | Negamax recursively searches legal moves with alpha-beta pruning and iterative deepening. |
+| **Structures and pointers** | Separates canonical game state, game configuration, and move history. |
+| **File handling** | Stores save slots and leaderboard statistics in checksummed binary files. |
 | **Input Validations** | Validates menu input and column input to avoid out-of-bound actions. |
 
 ---
@@ -66,7 +67,7 @@ The program employs the standard C libraries such as stdio.h, string.h, time.h, 
 - **Compiler:** GCC (MinGW on Windows, GCC on Linux, or Clang / Xcode Command Line Tools on macOS)
 - **IDE (Optional):** Visual Studio Code or Dev-C++
 
-### V1 compilation
+### Build and test
 
 First, clone the repository and navigate into the project folder:
 

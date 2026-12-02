@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#  include <windows.h>
+#endif
+
 #include "terminal.h"
 #include "rules.h"
 
@@ -88,7 +92,19 @@ void terminal_print_board(const GameState *game) {
 }
 
 void terminal_clear_screen(void) {
-    printf("\033[3J\033[2J\033[H");
+#ifdef _WIN32
+    static bool ready = false;
+    if (!ready) {
+        HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD mode;
+        if (GetConsoleMode(out, &mode)) {
+            SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+        ready = true;
+    }
+#endif
+    //2J = clear screen, 3J = clear scrollback, H = cursor to top left//
+    printf("\033[2J\033[3J\033[H");
     fflush(stdout);
 }
 
@@ -210,3 +226,5 @@ Move terminal_read_move(const GameState *game, int undos_left) {
     }
     return move;
 }
+
+

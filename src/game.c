@@ -406,6 +406,8 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
     char last[192] = "";   /* what happened on the previous move */
 
     while (!config->win && !config->tie) {
+        /* Wipe the screen and scrollback so only one board is ever shown. */
+        terminal_clear_screen();
         terminal_print_board(game);
         if (last[0]) printf("%s\n", last);
 
@@ -471,6 +473,8 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
     playerLabel(config, PLAYER_TWO, ai, sizeof ai);
 
     while (!config->win && !config->tie) {
+        /* Wipe the screen and scrollback so only one board is ever shown. */
+        terminal_clear_screen();
         terminal_print_board(game);
         if (last[0]) printf("%s\n", last);
 
@@ -535,8 +539,42 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
                 if (!playMove(game, &config->history, move, ai, last, sizeof last)) continue;
             }
         }
+    }
+}
 
-        terminal_clear_screen();
+/* Adds a finished game to the leaderboard: points, wins/losses/draws and
+ * win streaks for each human player. The Computer isn't ranked. */
+static void recordResults(const GameState *game, const GameConfig *config)
+{
+    int winner = rules_check_winner(game);
+    bool draw = config->tie || winner == 3 || winner == 0;
+    int multiplier = config->ai_mode == 2 ? config->ai_difficulty : 1;
+    int humans = config->ai_mode == 2 ? 1 : 2;
+
+    printf("\n");
+    for (int p = PLAYER_ONE; p <= humans; p++) {
+        int result = draw ? RESULT_DRAW
+                   : winner == p ? RESULT_WIN : RESULT_LOSS;
+        int points = 0;
+        char explain[96] = "";
+        if (result == RESULT_WIN) {
+            points = stats_win_points(game, multiplier,
+                                      config->history.undos_used[p],
+                                      explain, sizeof explain);
+        } else if (result == RESULT_DRAW) {
+            points = DRAW_POINTS;
+        }
+
+        PlayerStats ps;
+        if (!stats_record(LEADERBOARD_FILE, config->names[p], result, points,
+                          &ps)) {
+            printf("Couldn't update the leaderboard.\n");
+            continue;
+        }
+        printf("%s: +%d points", config->names[p], points);
+        if (explain[0]) printf("  %s", explain);
+        printf("\n   Total %d, win streak %d (best %d)\n",
+               (int)ps.score, (int)ps.current_streak, (int)ps.best_streak);
     }
 }
 
