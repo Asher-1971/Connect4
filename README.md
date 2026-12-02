@@ -77,65 +77,59 @@ git clone [https://github.com/Asher-1971/Connect4](https://github.com/Asher-1971
 cd Connect4
 ```
 
-The project is organized into `include/`, `src/`, and `tests/`. Power-ups
-are selected at runtime in the new-game menu; they are not controlled by a
-compile-time macro.
+The V1 layout uses `include/`, `src/`, and `tests/`.
 
-#### Windows (PowerShell)
-
-Build and run:
+Run these commands from the repository root. The game now uses the save/load
+and stats modules as well as the rules, terminal, and AI modules. Power-ups
+are selected in the new-game menu (Off or On), not with a compiler flag.
 
 ```powershell
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src\game.c src\stats.c src\module3.c src\saveload.c src\rules.c src\terminal.c -o connect4.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src/game.c src/module3.c src/rules.c src/terminal.c src/saveload.c src/stats.c -o connect4.exe
 .\connect4.exe
 ```
 
-Build and run all test programs:
+Build and run all tests:
 
 ```powershell
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_canonical_state.c src\module3.c src\rules.c src\terminal.c -o test-rules.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_canonical_state.c src/module3.c src/rules.c src/terminal.c -o test-rules.exe
 .\test-rules.exe
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_saveload.c src\saveload.c src\rules.c src\terminal.c -o test-saveload.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_saveload.c src/saveload.c src/module3.c src/rules.c src/terminal.c -o test-saveload.exe
 .\test-saveload.exe
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_stats.c src\stats.c src\saveload.c src\rules.c -o test-stats.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_stats.c src/stats.c src/saveload.c src/rules.c -o test-stats.exe
 .\test-stats.exe
 
 gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_terminal_input.c src\terminal.c src\rules.c -o test-terminal-input.exe
 .\test-terminal-input.exe
 ```
 
-#### Linux and macOS
-
-Use forward slashes and omit `.exe`:
+On Linux or macOS, use the same source paths, omit `.exe` from each output
+name, and run each program with `./`. For example:
 
 ```bash
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src/game.c src/stats.c src/module3.c src/saveload.c src/rules.c src/terminal.c -o connect4
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src/game.c src/module3.c src/rules.c src/terminal.c src/saveload.c src/stats.c -o connect4
 ./connect4
-
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_canonical_state.c src/module3.c src/rules.c src/terminal.c -o test-rules
-./test-rules
-
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_saveload.c src/saveload.c src/rules.c src/terminal.c -o test-saveload
-./test-saveload
-
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_stats.c src/stats.c src/saveload.c src/rules.c -o test-stats
-./test-stats
-
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_terminal_input.c src/terminal.c src/rules.c -o test-terminal-input
-./test-terminal-input
 ```
 
-Clang users can substitute `clang` for `gcc`. From a Linux/macOS shell, use
-forward slashes in paths; backslashes are not path separators in Bash.
+Clang can be used in place of GCC for these commands.
+
+### Save files
+
+Enter `0` during a game to save and quit, then pick **Resume Game** from the
+menu next time. Up to 5 games are kept in slots (`connect4_save1.bin` to
+`connect4_save5.bin`). Resume lists them newest first with the time each was
+saved, and you pick one. Saving a resumed game updates its own slot; a new
+game uses an empty slot or replaces the oldest save, and a resumed game that
+is finished is removed from the list. Each save is a binary file (see
+`include/saveload.h` for the byte layout). A CRC-32 checksum (the same one ZIP
+and PNG files use) at the end of the file is checked on load, so a corrupted
+or hand-edited save is rejected instead of loading a broken board.
 
 ### Download Pre-compiled Binaries
 
-In case you do not want to compile the source code yourself, pre-compiled binaries are available for Windows, Linux, and macOS in the [Releases](https://github.com/Asher-1971/Connect4/releases) section.
-
-| Operating System | File | Instructions |
-| :--- | :--- | :--- |
-| **Windows** | `connect4-windows-x64.exe` | Just download and double-click to execute, or execute from Command Prompt. |
-| **Linux** | `connect4-linux-x64` | Run `chmod +x connect4-linux-x64 && ./connect4-linux-x64`. |
-| **macOS** | `connect4-macos-universal` | Run `chmod +x connect4-macos-universal && ./connect4-macos-universal`. |
+The workflow builds and tests the game on Linux, macOS, and Windows before
+creating a [GitHub Release](https://github.com/Asher-1971/Connect4/releases)
+with `connect4-linux-x64`, `connect4-macos`, and `connect4-windows.exe`.
+The macOS binary targets the architecture of the hosted macOS runner. On
+Linux, make the downloaded binary executable with `chmod +x connect4-linux-x64`.

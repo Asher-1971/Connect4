@@ -8,7 +8,7 @@
 #define TEST_FILE "test_stats.bin"
 #define TEST_OVERFLOW_FILE "test_stats_overflow.bin"
 
-int main()
+int main(void)
 {
     remove(TEST_FILE);
 
