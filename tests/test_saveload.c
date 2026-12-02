@@ -19,6 +19,9 @@ int main()
 {
     /* CRC-32 gives the official check value. */
     assert(save_crc32((const uint8_t *)"123456789", 9) == 0xCBF43926u);
+    char invalid_slot_path[32] = "not-empty";
+    save_slot_path(0, invalid_slot_path, sizeof invalid_slot_path);
+    assert(invalid_slot_path[0] == '\0');
 
     GameState g = {0}, out = {0};
     MoveHistory h = {0}, hout = {0};
@@ -69,6 +72,13 @@ int main()
     MoveHistory short_h = h;
     short_h.count = 4;
     assert(!save_game_file(TEST_FILE, &g, &short_h, names[1], names[2], 2, 3));
+
+    MoveHistory mismatched_h = h;
+    mismatched_h.moves[0].col = 4;
+    assert(!save_game_file(TEST_FILE, &g, &mismatched_h,
+                           names[1], names[2], 2, 3));
+    assert(load_game_file(TEST_FILE, &out, &hout, nout,
+                          &mode, &diff, &when) == 1);
 
     /* An empty name is refused too. */
     char no_name[3][NAME_LEN] = {"", "", "Sara"};

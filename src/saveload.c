@@ -33,9 +33,10 @@ uint32_t save_crc32(const uint8_t *data, size_t len)
 /* A name is 1-15 printable characters followed by zeros. */
 static bool valid_name(const char *name)
 {
-    const char *end = memchr(name, 0, NAME_LEN);
-    if (!end || end == name) return false;
-    size_t len = (size_t)(end - name);
+    if (!name) return false;
+    size_t len = 0;
+    while (len < NAME_LEN && name[len] != '\0') len++;
+    if (len == 0 || len == NAME_LEN) return false;
     for (size_t i = 0; i < len; i++)
         if (!isprint((unsigned char)name[i])) return false;
     return true;
@@ -43,7 +44,13 @@ static bool valid_name(const char *name)
 
 void save_slot_path(int slot, char *path, size_t size)
 {
-    snprintf(path, size, "connect4_save%d.bin", slot);
+    if (!path || size == 0) return;
+    if (slot < 1 || slot > SAVE_SLOTS) {
+        path[0] = '\0';
+        return;
+    }
+    int written = snprintf(path, size, "connect4_save%d.bin", slot);
+    if (written < 0 || (size_t)written >= size) path[0] = '\0';
 }
 
 int save_game_file(const char *path, const GameState *game,
@@ -53,8 +60,37 @@ int save_game_file(const char *path, const GameState *game,
 {
     const char *names[] = {NULL, name1, name2};
     if (!path || !history || !name1 || !name2 || !rules_validate_state(game) ||
-        history->count != game->move_count || history->count > MAX_MOVES)
+        history->count != game->move_count || history->count > MAX_MOVES ||
+        rules_is_terminal(game) || ai_mode < 1 || ai_mode > 2 ||
+        ai_difficulty < 0 || ai_difficulty > 3 ||
+        (ai_mode == 2 && ai_difficulty == 0))
         return 0;
+
+    int undo_limit = rules_undo_limit(game);
+    for (int p = PLAYER_ONE; p <= PLAYER_TWO; p++) {
+        if (history->undos_used[p] < 0 ||
+            history->undos_used[p] > undo_limit ||
+            !valid_name(names[p])) {
+            return 0;
+        }
+    }
+
+    GameState replayed;
+    if (!rules_replay(game, history->moves, history->count, &replayed) ||
+        replayed.current_player != game->current_player ||
+        replayed.move_count != game->move_count ||
+        replayed.piece_count != game->piece_count ||
+        memcmp(replayed.bomb_used, game->bomb_used,
+               sizeof game->bomb_used) != 0 ||
+        memcmp(replayed.anvil_used, game->anvil_used,
+               sizeof game->anvil_used) != 0) {
+        return 0;
+    }
+    for (int r = 0; r < game->rows; r++) {
+        for (int c = 0; c < game->cols; c++) {
+            if (replayed.board[r][c] != game->board[r][c]) return 0;
+        }
+    }
 
     uint8_t buf[MAX_FILE_SIZE];
     size_t n = 0;
@@ -81,9 +117,12 @@ int save_game_file(const char *path, const GameState *game,
     buf[n++] = (uint8_t)history->undos_used[PLAYER_ONE];
     buf[n++] = (uint8_t)history->undos_used[PLAYER_TWO];
     for (int p = PLAYER_ONE; p <= PLAYER_TWO; p++) {
-        if (strlen(names[p]) >= NAME_LEN || !valid_name(names[p])) return 0;
         memset(buf + n, 0, NAME_LEN);
-        memcpy(buf + n, names[p], strlen(names[p]));
+        size_t name_len = 0;
+        while (name_len < NAME_LEN && names[p][name_len] != '\0') {
+            name_len++;
+        }
+        memcpy(buf + n, names[p], name_len);
         n += NAME_LEN;
     }
     for (int r = 0; r < game->rows; r++)
@@ -101,7 +140,8 @@ int save_game_file(const char *path, const GameState *game,
     /* Write a temp file first, then swap it in, so a crash mid-save
      never leaves a half-written save behind. */
     char tmp[256];
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    int tmp_len = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tmp_len < 0 || (size_t)tmp_len >= sizeof tmp) return 0;
     FILE *fp = fopen(tmp, "wb");
     if (!fp) return 0;
     size_t written = fwrite(buf, 1, n, fp);
@@ -116,6 +156,8 @@ int save_game_file(const char *path, const GameState *game,
 int load_game_file(const char *path, GameState *game, MoveHistory *history,
                    char names[MAX_PLAYERS + 1][NAME_LEN], int *ai_mode, int *ai_difficulty, time_t *saved_at)
 {
+    if (!path || !game || !ai_mode || !ai_difficulty || !saved_at) return -1;
+
     FILE *fp = fopen(path, "rb");
     if (!fp) return 0;
     uint8_t buf[MAX_FILE_SIZE + 1];  /* +1 to notice extra bytes */

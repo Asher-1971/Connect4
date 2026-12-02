@@ -6,6 +6,7 @@
 #include "stats.h"
 
 #define TEST_FILE "test_stats.bin"
+#define TEST_OVERFLOW_FILE "test_stats_overflow.bin"
 
 int main()
 {
@@ -37,6 +38,25 @@ int main()
     memset(invalid_name.name, 'x', sizeof invalid_name.name);
     assert(!stats_save(TEST_FILE, &invalid_name, 1));
     assert(stats_record(TEST_FILE, NULL, RESULT_WIN, 1, NULL) == 0);
+
+    FILE *oversized = fopen(TEST_FILE, "wb");
+    assert(oversized != NULL);
+    for (size_t i = 0; i < 4u * 1024u * 1024u; i++) {
+        assert(fputc(0, oversized) != EOF);
+    }
+    assert(fclose(oversized) == 0);
+    assert(stats_load(TEST_FILE, &list, &count) == -1);
+    remove(TEST_FILE);
+
+    PlayerStats score_limit = {0};
+    snprintf(score_limit.name, sizeof score_limit.name, "Limit");
+    score_limit.score = INT32_MAX;
+    assert(stats_save(TEST_OVERFLOW_FILE, &score_limit, 1));
+    assert(!stats_record(TEST_OVERFLOW_FILE, "Limit", RESULT_WIN, 1, NULL));
+    assert(stats_load(TEST_OVERFLOW_FILE, &list, &count) == 1);
+    assert(count == 1 && list[0].score == INT32_MAX && list[0].wins == 0);
+    free(list);
+    remove(TEST_OVERFLOW_FILE);
 
     /* Streaks: win, win, draw keeps it, loss resets it, best stays. */
     PlayerStats ps;

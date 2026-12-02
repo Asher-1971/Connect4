@@ -11,6 +11,8 @@
 #define STATS_HEADER  9                 /* magic + version + count */
 #define RECORD_SIZE   (NAME_LEN + 6 * 4)
 #define MAX_PLAYERS_SAVED 100000        /* sanity limit when loading */
+#define MAX_STATS_FILE_SIZE \
+    (STATS_HEADER + (size_t)MAX_PLAYERS_SAVED * RECORD_SIZE + 4)
 
 static bool valid_stats_name(const char *name)
 {
@@ -23,6 +25,16 @@ static bool valid_stats_name(const char *name)
         if (!isprint((unsigned char)name[i])) return false;
     }
     return true;
+}
+
+static bool valid_stats_record(const PlayerStats *stats)
+{
+    return stats && valid_stats_name(stats->name) &&
+        stats->score >= 0 && stats->wins >= 0 && stats->losses >= 0 &&
+        stats->draws >= 0 && stats->current_streak >= 0 &&
+        stats->current_streak <= stats->wins &&
+        stats->best_streak >= stats->current_streak &&
+        stats->best_streak <= stats->wins;
 }
 
 bool stats_same_name(const char *a, const char *b)
@@ -81,16 +93,32 @@ int stats_load(const char *path, PlayerStats **players, int *count)
     size_t got;
     while ((got = fread(buf + len, 1, cap - len, fp)) > 0) {
         len += got;
+        if (len > MAX_STATS_FILE_SIZE) {
+            free(buf);
+            fclose(fp);
+            return -1;
+        }
         if (len == cap) {
-            uint8_t *bigger = realloc(buf, cap * 2);
+            size_t bigger_cap = cap * 2;
+            if (bigger_cap > MAX_STATS_FILE_SIZE) {
+                bigger_cap = MAX_STATS_FILE_SIZE;
+            }
+            uint8_t *bigger = realloc(buf, bigger_cap);
             if (!bigger) {
                 free(buf);
                 fclose(fp);
                 return -1;
             }
             buf = bigger;
-            cap *= 2;
+            cap = bigger_cap;
         }
+    }
+    if (ferror(fp) ||
+        (len == MAX_STATS_FILE_SIZE && fgetc(fp) != EOF) ||
+        ferror(fp)) {
+        free(buf);
+        fclose(fp);
+        return -1;
     }
     fclose(fp);
 
@@ -118,17 +146,17 @@ int stats_load(const char *path, PlayerStats **players, int *count)
     for (int i = 0; i < n; i++, p += RECORD_SIZE) {
         memcpy(list[i].name, p, NAME_LEN);
         list[i].name[NAME_LEN - 1] = '\0';
-        if (!valid_stats_name(list[i].name)) {
-            free(list);
-            free(buf);
-            return -1;
-        }
         list[i].score = get32(p + NAME_LEN);
         list[i].wins = get32(p + NAME_LEN + 4);
         list[i].losses = get32(p + NAME_LEN + 8);
         list[i].draws = get32(p + NAME_LEN + 12);
         list[i].current_streak = get32(p + NAME_LEN + 16);
         list[i].best_streak = get32(p + NAME_LEN + 20);
+        if (!valid_stats_record(&list[i])) {
+            free(list);
+            free(buf);
+            return -1;
+        }
     }
     free(buf);
 
@@ -142,7 +170,7 @@ int stats_save(const char *path, const PlayerStats *players, int count)
     if (!path || count < 0 || count > MAX_PLAYERS_SAVED ||
         (count > 0 && !players)) return 0;
     for (int i = 0; i < count; i++) {
-        if (!valid_stats_name(players[i].name)) return 0;
+        if (!valid_stats_record(&players[i])) return 0;
     }
 
     size_t len = STATS_HEADER + (size_t)count * RECORD_SIZE + 4;
@@ -173,7 +201,11 @@ int stats_save(const char *path, const PlayerStats *players, int count)
 
     /* Same safe write as the save files: temp file, then swap it in. */
     char tmp[256];
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    int tmp_len = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (tmp_len < 0 || (size_t)tmp_len >= sizeof tmp) {
+        free(buf);
+        return 0;
+    }
     FILE *fp = fopen(tmp, "wb");
     if (!fp) {
         free(buf);
@@ -208,6 +240,10 @@ int stats_record(const char *path, const char *name, int result, int points,
     while (i < count && !stats_same_name(players[i].name, name)) i++;
 
     if (i == count) {   /* new player: grow the list by one */
+        if (count >= MAX_PLAYERS_SAVED) {
+            free(players);
+            return 0;
+        }
         PlayerStats *bigger = realloc(players, (size_t)(count + 1) * sizeof *bigger);
         if (!bigger) {
             free(players);
@@ -220,6 +256,15 @@ int stats_record(const char *path, const char *name, int result, int points,
     }
 
     PlayerStats *ps = &players[i];
+    if (points > INT32_MAX - ps->score ||
+        (result == RESULT_WIN &&
+         (ps->wins == INT32_MAX || ps->current_streak == INT32_MAX)) ||
+        (result == RESULT_LOSS && ps->losses == INT32_MAX) ||
+        (result == RESULT_DRAW && ps->draws == INT32_MAX)) {
+        free(players);
+        return 0;
+    }
+
     ps->score += points;
     if (result == RESULT_WIN) {
         ps->wins++;
