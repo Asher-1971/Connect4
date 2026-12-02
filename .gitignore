@@ -55,4 +55,7 @@ dkms.conf
 *.dwo
 
 .vscode
-.bin
+
+# Generated game saves and leaderboard
+*.bin
+*.bin.tmp
