@@ -140,7 +140,7 @@ int stats_save(const char *path, const PlayerStats *players, int count)
     uint32_t crc = save_crc32(buf, len - 4);
     memcpy(buf + len - 4, &crc, 4);
 
-    /* Same safe write as the save files: temp file, then swap it in. */
+
     char tmp[256];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *fp = fopen(tmp, "wb");
@@ -154,7 +154,7 @@ int stats_save(const char *path, const PlayerStats *players, int count)
         remove(tmp);
         return 0;
     }
-    remove(path);                 /* Windows rename() won't overwrite */
+    remove(path);
     return rename(tmp, path) == 0;
 }
 
