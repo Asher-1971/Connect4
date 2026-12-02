@@ -19,9 +19,9 @@ jobs:
           - os: ubuntu-latest
             binary: connect4-linux-x64
           - os: macos-latest
-            binary: connect4-macos
+            binary: connect4-macos-universal
           - os: windows-latest
-            binary: connect4-windows.exe
+            binary: connect4-windows-x64.exe
 
     steps:
       - name: Check out source
@@ -39,26 +39,48 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
-          cc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+
+          COMMON_FLAGS=(-std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude)
+          APP_ARCH_FLAGS=()
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            COMMON_FLAGS+=(-Wno-newline-eof)
+            APP_ARCH_FLAGS=(-arch x86_64 -arch arm64)
+          fi
+
+          cc "${COMMON_FLAGS[@]}" "${APP_ARCH_FLAGS[@]}" \
             src/*.c -o "dist/${{ matrix.binary }}"
-          cc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+
+          cc "${COMMON_FLAGS[@]}" \
             tests/test_canonical_state.c src/module3.c src/rules.c src/terminal.c \
             -o dist/test-rules
-          cc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+          cc "${COMMON_FLAGS[@]}" \
             tests/test_saveload.c src/saveload.c src/module3.c src/rules.c src/terminal.c \
             -o dist/test-saveload
-          cc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+          cc "${COMMON_FLAGS[@]}" \
             tests/test_stats.c src/stats.c src/saveload.c src/rules.c \
             -o dist/test-stats
+          cc "${COMMON_FLAGS[@]}" \
+            tests/test_terminal_input.c src/terminal.c src/rules.c \
+            -o dist/test-terminal-input
+
           mkdir -p dist/test-work
-          (cd dist/test-work && ../test-rules && ../test-saveload && ../test-stats)
+          (
+            cd dist/test-work
+            ../test-rules
+            ../test-saveload
+            ../test-stats
+            ../test-terminal-input
+          )
 
       - name: Build and test on Windows
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
+          set -euo pipefail
           mkdir -p dist
+
           gcc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -static -Iinclude \
             src/*.c -o "dist/${{ matrix.binary }}"
           gcc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
@@ -70,8 +92,18 @@ jobs:
           gcc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
             tests/test_stats.c src/stats.c src/saveload.c src/rules.c \
             -o dist/test-stats.exe
+          gcc -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iinclude \
+            tests/test_terminal_input.c src/terminal.c src/rules.c \
+            -o dist/test-terminal-input.exe
+
           mkdir -p dist/test-work
-          (cd dist/test-work && ../test-rules.exe && ../test-saveload.exe && ../test-stats.exe)
+          (
+            cd dist/test-work
+            ../test-rules.exe
+            ../test-saveload.exe
+            ../test-stats.exe
+            ../test-terminal-input.exe
+          )
 
       - name: Upload platform binary
         uses: actions/upload-artifact@v4
