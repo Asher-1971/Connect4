@@ -11,7 +11,7 @@ int main(void)
 {
     FILE *file = fopen(TEST_FILE, "w");
     assert(file != NULL);
-    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\nb\n2\na\n", file);
+    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\nb\n2\n1\n2\na\n", file);
     assert(fclose(file) == 0);
 
     assert(freopen(TEST_FILE, "r", stdin) != NULL);
@@ -31,6 +31,20 @@ int main(void)
     terminal_init_board(&game);
     Move move = terminal_read_move(&game, 0);
     assert(move.col == 1 && move.type == MOVE_BOMB);
+
+    GameState full_column = {0};
+    full_column.rows = 6;
+    full_column.cols = 7;
+    full_column.win_length = 4;
+    terminal_init_board(&full_column);
+    for (int row = 0; row < full_column.rows; row++) {
+        full_column.board[row][0] = row % 2 == 0 ? P1 : P2;
+    }
+    full_column.move_count = full_column.rows;
+    full_column.piece_count = full_column.rows;
+    move = terminal_read_move(&full_column, 0);
+    assert(move.col == 1 && move.type == MOVE_NORMAL);
+
     move = terminal_read_move(&game, 0);
     assert(move.col == -1);
 

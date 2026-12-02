@@ -175,19 +175,24 @@ Move terminal_read_move(const GameState *game, int undos_left) {
     bool bomb_left = game->powerups && !game->bomb_used[p];
     bool anvil_left = game->powerups && !game->anvil_used[p];
 
+    MoveType type;
+    int column;
+    char line[128];
+    char *input;
+    char key;
+
+retry_prompt:
+    type = MOVE_NORMAL;
     printf("Enter a column (1-%d)", game->cols);
     if (bomb_left) printf(", b = bomb");
     if (anvil_left) printf(", a = anvil");
     if (undos_left > 0) printf(", u = undo (%d left)", undos_left);
     printf(", 0 = save and quit: ");
 
-    char line[128];
-    char *input = read_line(line, sizeof line);
+    input = read_line(line, sizeof line);
     if (!input) return closed;
 
-    MoveType type = MOVE_NORMAL;
-    int column;
-    char key = (char)tolower((unsigned char)input[0]);
+    key = (char)tolower((unsigned char)input[0]);
 
     if (input[0] != '\0' && input[1] == '\0' && key == 'u') {
         if (undos_left > 0) return (Move){-4, MOVE_NORMAL};
@@ -235,6 +240,9 @@ Move terminal_read_move(const GameState *game, int undos_left) {
         /* An anvil works on any column, so only these two can fail here. */
         printf(type == MOVE_BOMB ? "A bomb needs a column that isn't full.\n"
                                  : "That column is full.\n");
+        if (game->board[game->rows - 1][column - 1] != EMPTY) {
+            goto retry_prompt;
+        }
         return invalid;
     }
     return move;
