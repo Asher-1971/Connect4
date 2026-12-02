@@ -55,4 +55,10 @@ dkms.conf
 *.dwo
 
 .vscode
-.bin
+# Saved games
+connect4_save*.bin
+connect4_save*.bin.tmp
+test_saveload.bin
+connect4_leaderboard.bin
+connect4_leaderboard.bin.tmp
+test_stats.bin

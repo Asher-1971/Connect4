@@ -318,10 +318,25 @@ static bool playMove(GameState *game, MoveHistory *history, Move move,
                  who, move.col + 1);
     } else {
         int cleared = before.piece_count - game->piece_count;
+        const char *name = move.type == MOVE_BOMB ? "BOMB" : "ANVIL";
         snprintf(msg, size,
                  "*** %s used %s on column %d and cleared %d disc%s! ***",
                  who, move.type == MOVE_BOMB ? "a BOMB" : "an ANVIL",
                  move.col + 1, cleared, cleared == 1 ? "" : "s");
+
+        /* The board before the power-up is still on screen, so print a
+         * banner and the board after it, then wait so it can't be missed. */
+        printf("\n==========================================\n");
+        printf("  %s used %s on column %d!\n", who,
+               move.type == MOVE_BOMB ? "a BOMB" : "an ANVIL", move.col + 1);
+        printf("  %d disc%s cleared.\n", cleared, cleared == 1 ? "" : "s");
+        printf("==========================================\n");
+        printf("Board after the %s:\n", name);
+        terminal_print_board(game);
+        printf("Press Enter to continue...");
+        fflush(stdout);
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {}
     }
     return true;
 }
@@ -374,28 +389,12 @@ static bool undoMove(GameState *game, GameConfig *config, char *msg,
     playerLabel(config, them, themName, sizeof themName);
     int left = rules_undo_limit(game) - history->undos_used[me];
     snprintf(msg, size,
-             "<< UNDO >> Removed %s's disc in column %d and %s's disc in "
-             "column %d. %s has %d undo%s left.",
+             "<< UNDO >> Removed %.19s's disc in column %d and %.19s's disc in "
+             "column %d. %.19s has %d undo%s left.",
              themName, history->moves[n - 1].col + 1,
              meName, history->moves[n - 2].col + 1,
              meName, left, left == 1 ? "" : "s");
     return true;
-}
-
-/* Asks the current player for a move until there is something to redraw.
- * Wrong input, a refused undo or a failed save are answered right under the
- * prompt and asked again, so the board is never printed a second time.
- * Returns the move, or col -1 (input closed), -2 (saved, quit) or -4
- * (undo done; msg says what was removed). */
-static Move askMove(GameState *game, GameConfig *config, char *msg, size_t size)
-{
-    while (1) {
-        Move move = terminal_read_move(game, undosLeft(game, &config->history));
-        if (move.col == -3) continue;                       /* invalid input */
-        if (move.col == -2 && !saveGame(game, config)) continue;
-        if (move.col == -4 && !undoMove(game, config, msg, size)) continue;
-        return move;
-    }
 }
 
 void uiHumanvsHuman(GameState *game, GameConfig *config)
@@ -434,14 +433,22 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         playerLabel(config, game->current_player, who, sizeof who);
         printf("%s turn:\n", who);
 
-        Move move = askMove(game, config, last, sizeof last);
+        Move move = terminal_read_move(game, undosLeft(game, &config->history));
         if (move.col == -1) return;              /* input closed */
-        if (move.col == -2) {                    /* saved, quit */
+        if (move.col == -2) {                    /* 0 = save and quit */
+            if (!saveGame(game, config)) continue;
             printf("Exiting...\n");
             return;
         }
-        if (move.col == -4) continue;            /* undone: redraw */
-        playMove(game, &config->history, move, who, last, sizeof last);
+        if (move.col == -4) {                    /* u = undo */
+            if (undoMove(game, config, last, sizeof last)) {
+                terminal_clear_screen();
+            }
+            continue;
+        }
+        if (!playMove(game, &config->history, move, who, last, sizeof last)) continue;
+
+        terminal_clear_screen();
     }
 }
 
@@ -488,14 +495,22 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
 
         if (game->current_player == PLAYER_ONE) {
             printf("%s turn:\n", me);
-            Move move = askMove(game, config, last, sizeof last);
+            Move move = terminal_read_move(game,
+                                           undosLeft(game, &config->history));
             if (move.col == -1) return;          /* input closed */
-            if (move.col == -2) {                /* saved, quit */
+            if (move.col == -2) {                /* 0 = save and quit */
+                if (!saveGame(game, config)) continue;
                 printf("Exiting...\n");
                 return;
             }
-            if (move.col == -4) continue;        /* undone: redraw */
-            playMove(game, &config->history, move, me, last, sizeof last);
+            if (move.col == -4) {                /* u = undo */
+                if (undoMove(game, config, last,
+                             sizeof last)) {
+                    terminal_clear_screen();
+                }
+                continue;
+            }
+            if (!playMove(game, &config->history, move, me, last, sizeof last)) continue;
         } else {
             printf("%s turn:\n", ai);
 
@@ -517,13 +532,49 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
                 Move move = validCount > 0
                     ? valid[rand() % validCount]
                     : (Move){-1, MOVE_NORMAL};
-                playMove(game, &config->history, move, ai, last, sizeof last);
+                if (!playMove(game, &config->history, move, ai, last, sizeof last)) continue;
             } else {
                 int timeBudget = (difficulty == AI_NORMAL) ? 100 : 1000;
                 Move move = find_best_move(game, timeBudget);
-                playMove(game, &config->history, move, ai, last, sizeof last);
+                if (!playMove(game, &config->history, move, ai, last, sizeof last)) continue;
             }
         }
+    }
+}
+
+/* Adds a finished game to the leaderboard: points, wins/losses/draws and
+ * win streaks for each human player. The Computer isn't ranked. */
+static void recordResults(const GameState *game, const GameConfig *config)
+{
+    int winner = rules_check_winner(game);
+    bool draw = config->tie || winner == 3 || winner == 0;
+    int multiplier = config->ai_mode == 2 ? config->ai_difficulty : 1;
+    int humans = config->ai_mode == 2 ? 1 : 2;
+
+    printf("\n");
+    for (int p = PLAYER_ONE; p <= humans; p++) {
+        int result = draw ? RESULT_DRAW
+                   : winner == p ? RESULT_WIN : RESULT_LOSS;
+        int points = 0;
+        char explain[96] = "";
+        if (result == RESULT_WIN) {
+            points = stats_win_points(game, multiplier,
+                                      config->history.undos_used[p],
+                                      explain, sizeof explain);
+        } else if (result == RESULT_DRAW) {
+            points = DRAW_POINTS;
+        }
+
+        PlayerStats ps;
+        if (!stats_record(LEADERBOARD_FILE, config->names[p], result, points,
+                          &ps)) {
+            printf("Couldn't update the leaderboard.\n");
+            continue;
+        }
+        printf("%s: +%d points", config->names[p], points);
+        if (explain[0]) printf("  %s", explain);
+        printf("\n   Total %d, win streak %d (best %d)\n",
+               (int)ps.score, (int)ps.current_streak, (int)ps.best_streak);
     }
 }
 
