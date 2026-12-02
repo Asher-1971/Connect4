@@ -12,18 +12,20 @@
 #include "terminal.h"
 #include "rules.h"
 
-int terminal_read_int(void) {
+bool terminal_read_int(int *out) {
+    if (!out) return false;
+
     char input[128];
 
     while (1) {
         if (!fgets(input, sizeof input, stdin)) {
-            return -1;
+            return false;
         }
         if (!strchr(input, '\n')) {
             int ch;
             while ((ch = getchar()) != '\n' && ch != EOF) {}
-            if (ch == EOF) return -1;
-            printf("enter a valid number: ");
+            if (ch == EOF) return false;
+            printf("Enter a valid number: ");
             continue;
         }
 
@@ -32,16 +34,17 @@ int terminal_read_int(void) {
         long value = strtol(input, &end, 10);
         if (errno == ERANGE || value < INT_MIN || value > INT_MAX ||
             end == input) {
-            printf("enter a valid number: ");
+            printf("Enter a valid number: ");
             continue;
         }
 
         while (*end == ' ' || *end == '\t') end++;
         if (*end != '\n' && *end != '\r' && *end != '\0') {
-            printf("enter a valid number: ");
+            printf("Enter a valid number: ");
             continue;
         }
-        return (int)value;
+        *out = (int)value;
+        return true;
     }
 }
 
@@ -70,7 +73,10 @@ void terminal_init_board(GameState *game) {
 }
 
 void terminal_print_board(const GameState *game) {
-    if (!game) return;
+    if (!game || game->rows < MIN_SIZE || game->rows > MAX_SIZE ||
+        game->cols < MIN_SIZE || game->cols > MAX_SIZE) {
+        return;
+    }
 
     /* Two-digit column numbers need wider cells so pieces stay lined up. */
     int width = game->cols > 9 ? 3 : 2;
@@ -127,6 +133,8 @@ static char *read_line(char *buf, size_t size) {
 }
 
 int terminal_read_name(char *out, size_t size, const char *fallback) {
+    if (!out || size == 0 || !fallback) return 0;
+
     char line[128];
     while (1) {
         char *input = read_line(line, sizeof line);
@@ -138,7 +146,9 @@ int terminal_read_name(char *out, size_t size, const char *fallback) {
         size_t len = strlen(input);
         bool ok = len < size;
         for (size_t i = 0; ok && i < len; i++) {
-            if (!isprint((unsigned char)input[i])) ok = false;
+            if (!isalnum((unsigned char)input[i]) && input[i] != ' ') {
+                ok = false;
+            }
         }
         if (ok) {
             memcpy(out, input, len + 1);
@@ -149,55 +159,80 @@ int terminal_read_name(char *out, size_t size, const char *fallback) {
     }
 }
 
-Move terminal_read_move(const GameState *game, int undos_left) {
+static void set_move_error(char *error, size_t error_size, const char *message)
+{
+    if (error && error_size > 0) {
+        snprintf(error, error_size, "%s", message);
+    }
+}
+
+Move terminal_read_move(const GameState *game, int undos_left,
+                        char *error, size_t error_size) {
     /* col -1 = input closed, -2 = save and quit, -3 = invalid, try again,
      * -4 = undo (only offered when undos_left > 0) */
     Move closed = {-1, MOVE_NORMAL};
     Move invalid = {-3, MOVE_NORMAL};
-    if (!game) return closed;
+    if (error && error_size > 0) error[0] = '\0';
+    if (!game) return invalid;
+    if (!rules_validate_state(game)) {
+        set_move_error(error, error_size,
+                       "Cannot read a move from an invalid game state.");
+        return invalid;
+    }
 
     /* Only offer the power-ups this player still has. */
     int p = game->current_player;
     bool bomb_left = game->powerups && !game->bomb_used[p];
     bool anvil_left = game->powerups && !game->anvil_used[p];
 
+    MoveType type = MOVE_NORMAL;
+    int column;
+    char line[128];
+    char *input;
     printf("Enter a column (1-%d)", game->cols);
     if (bomb_left) printf(", b = bomb");
     if (anvil_left) printf(", a = anvil");
     if (undos_left > 0) printf(", u = undo (%d left)", undos_left);
     printf(", 0 = save and quit: ");
-
-    char line[128];
-    char *input = read_line(line, sizeof line);
+    input = read_line(line, sizeof line);
     if (!input) return closed;
 
-    MoveType type = MOVE_NORMAL;
-    int column;
     char key = (char)tolower((unsigned char)input[0]);
 
     if (input[0] != '\0' && input[1] == '\0' && key == 'u') {
         if (undos_left > 0) return (Move){-4, MOVE_NORMAL};
-        printf("You can't undo right now.\n");
+        set_move_error(error, error_size, "You can't undo right now.");
         return invalid;
     }
 
     if (input[0] != '\0' && input[1] == '\0' && (key == 'b' || key == 'a')) {
         /* Power-up picked first: check it's available, then ask the column. */
         if (!game->powerups) {
-            printf("Power-ups are off in this game.\n");
+            set_move_error(error, error_size, "Power-ups are off in this game.");
             return invalid;
         }
         if ((key == 'b' && !bomb_left) || (key == 'a' && !anvil_left)) {
-            printf("You've already used your %s.\n",
-                   key == 'b' ? "bomb" : "anvil");
+            char message[64];
+            snprintf(message, sizeof message, "You've already used your %s.",
+                     key == 'b' ? "bomb" : "anvil");
+            set_move_error(error, error_size, message);
             return invalid;
         }
         type = (key == 'b') ? MOVE_BOMB : MOVE_ANVIL;
         printf("%s ready. Column (1-%d), or 0 to cancel: ",
                key == 'b' ? "Bomb" : "Anvil", game->cols);
-        column = terminal_read_int();
-        if (column == -1) return closed;
-        if (column == 0) return invalid;          /* cancelled: ask again */
+        input = read_line(line, sizeof line);
+        if (!input) return closed;
+        char *end;
+        errno = 0;
+        long value = strtol(input, &end, 10);
+        if (errno == ERANGE || value < INT_MIN || value > INT_MAX ||
+            end == input || *end != '\0') {
+            set_move_error(error, error_size, "Invalid input.");
+            return invalid;
+        }
+        column = (int)value;
+        if (column == 0) return invalid;
     } else {
         /* A plain number: a normal disc, or 0 to save. */
         char *end;
@@ -205,7 +240,7 @@ Move terminal_read_move(const GameState *game, int undos_left) {
         long value = strtol(input, &end, 10);
         if (end == input || *end != '\0' || errno == ERANGE ||
             value < 0 || value > INT_MAX) {
-            printf("Invalid input.\n");
+            set_move_error(error, error_size, "Invalid input.");
             return invalid;
         }
         column = (int)value;
@@ -213,15 +248,16 @@ Move terminal_read_move(const GameState *game, int undos_left) {
     }
 
     if (column < 1 || column > game->cols) {
-        printf("Invalid column.\n");
+        set_move_error(error, error_size, "Invalid column.");
         return invalid;
     }
 
     Move move = {column - 1, type};
     if (!rules_is_valid_move(game, move)) {
         /* An anvil works on any column, so only these two can fail here. */
-        printf(type == MOVE_BOMB ? "A bomb needs a column that isn't full.\n"
-                                 : "That column is full.\n");
+        set_move_error(error, error_size, type == MOVE_BOMB
+                           ? "A bomb needs a column that isn't full."
+                           : "That column is full.");
         return invalid;
     }
     return move;

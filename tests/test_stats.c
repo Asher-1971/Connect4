@@ -6,6 +6,7 @@
 #include "stats.h"
 
 #define TEST_FILE "test_stats.bin"
+#define TEST_OVERFLOW_FILE "test_stats_overflow.bin"
 
 int main(void)
 {
@@ -20,6 +21,14 @@ int main(void)
     assert(stats_win_points(&g, 1, 0, NULL, 0) == 121);
     assert(stats_win_points(&g, 1, 2, NULL, 0) == 101);      /* -10 per undo */
     assert(stats_win_points(&g, 1, 50, NULL, 0) == MIN_WIN_POINTS);
+    GameState small_board = {0};
+    small_board.rows = 4;
+    small_board.cols = 4;
+    small_board.move_count = 10;
+    char small_why[96];
+    stats_win_points(&small_board, 1, 0, small_why, sizeof small_why);
+    assert(strstr(small_why, "100 - 26 board") != NULL);
+    assert(strstr(small_why, "+ -26") == NULL);
     GameState big = g;  big.rows = 10; big.cols = 10; big.move_count = 30;
     assert(stats_win_points(&big, 1, 0, NULL, 0) == 100 + 58 + 70);
 
@@ -32,6 +41,30 @@ int main(void)
     PlayerStats *list;
     int count;
     assert(stats_load(TEST_FILE, &list, &count) == 0 && count == 0);
+
+    PlayerStats invalid_name = {0};
+    memset(invalid_name.name, 'x', sizeof invalid_name.name);
+    assert(!stats_save(TEST_FILE, &invalid_name, 1));
+    assert(stats_record(TEST_FILE, NULL, RESULT_WIN, 1, NULL) == 0);
+
+    FILE *oversized = fopen(TEST_FILE, "wb");
+    assert(oversized != NULL);
+    for (size_t i = 0; i < 4u * 1024u * 1024u; i++) {
+        assert(fputc(0, oversized) != EOF);
+    }
+    assert(fclose(oversized) == 0);
+    assert(stats_load(TEST_FILE, &list, &count) == -1);
+    remove(TEST_FILE);
+
+    PlayerStats score_limit = {0};
+    snprintf(score_limit.name, sizeof score_limit.name, "Limit");
+    score_limit.score = INT32_MAX;
+    assert(stats_save(TEST_OVERFLOW_FILE, &score_limit, 1));
+    assert(!stats_record(TEST_OVERFLOW_FILE, "Limit", RESULT_WIN, 1, NULL));
+    assert(stats_load(TEST_OVERFLOW_FILE, &list, &count) == 1);
+    assert(count == 1 && list[0].score == INT32_MAX && list[0].wins == 0);
+    free(list);
+    remove(TEST_OVERFLOW_FILE);
 
     /* Streaks: win, win, draw keeps it, loss resets it, best stays. */
     PlayerStats ps;

@@ -59,12 +59,14 @@ int stats_win_points(const GameState *game, int multiplier, int undos_used,
  * file is damaged. */
 int stats_load(const char *path, PlayerStats **players, int *count);
 
-/* Writes the whole list. Returns 1 on success, 0 on failure. */
+/* Writes the whole list. Names must be 1-15 printable characters.
+ * Returns 1 on success, 0 on invalid data or write failure. */
 int stats_save(const char *path, const PlayerStats *players, int count);
 
 /* Adds one finished game to a player's record, adding them if they are new.
- * result is RESULT_WIN, RESULT_DRAW or RESULT_LOSS. The updated record is
- * copied into out if it is not NULL. Returns 1 on success, 0 on failure. */
+ * name must be 1-15 printable characters; result is RESULT_WIN, RESULT_DRAW
+ * or RESULT_LOSS. The updated record is copied into out if it is not NULL.
+ * Returns 1 on success, 0 on invalid data or write failure. */
 int stats_record(const char *path, const char *name, int result, int points,
                  PlayerStats *out);
 

@@ -21,8 +21,8 @@
  *   move list               move_count * 2 bytes (column, type)
  *   CRC-32                      4 bytes, checksum of everything above
  *
- * On load the move list is replayed from an empty board and must give
- * exactly the saved board, so undo keeps working after resuming.
+ * The move list is replayed from an empty board and must give exactly the
+ * saved board, so inconsistent histories cannot be saved or resumed.
  */
 
 

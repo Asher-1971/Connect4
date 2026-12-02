@@ -69,9 +69,15 @@ int loadGame(GameState *game, GameConfig *config)
         char path[64];
         SaveInfo info;
         save_slot_path(s, path, sizeof path);
-        if (load_game_file(path, &info.game, &info.history, info.names,
-                           &info.ai_mode, &info.ai_difficulty, &info.saved_at) != 1) {
-            continue;   /* empty or corrupted slot */
+        int status = load_game_file(path, &info.game, &info.history, info.names,
+                                    &info.ai_mode, &info.ai_difficulty,
+                                    &info.saved_at);
+        if (status != 1) {
+            if (status == -1) {
+                printf("Warning: save slot %d is damaged or incompatible; skipping it.\n",
+                       s);
+            }
+            continue;
         }
         info.slot = s;
         int i = count++;
@@ -101,11 +107,11 @@ int loadGame(GameState *game, GameConfig *config)
     }
     printf("0. Start a new game\nEnter your choice: ");
 
-    int choice = terminal_read_int();
+    int choice;
+    if (!terminal_read_int(&choice)) return 0;
     while (choice < 0 || choice > count) {
-        if (choice == -1) return 0;
         printf("Enter 0-%d: ", count);
-        choice = terminal_read_int();
+        if (!terminal_read_int(&choice)) return 0;
     }
     if (choice == 0) return 0;
 
@@ -137,13 +143,10 @@ void gameInputs(GameState *game, GameConfig *config)
         printf("0. Exit\n");
         printf("Enter your choice: ");
 
-        config->menu_choice = terminal_read_int();
+        if (!terminal_read_int(&config->menu_choice)) return;
         while (config->menu_choice < 0 || config->menu_choice > 3) {
-            if (config->menu_choice == -1) {
-                return;
-            }
             printf("Enter 0-3: ");
-            config->menu_choice = terminal_read_int();
+            if (!terminal_read_int(&config->menu_choice)) return;
         }
         if (config->menu_choice == 0) {
             return;
@@ -168,13 +171,11 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. Custom size\n");
     printf("Enter your choice: ");
 
-    int sizeChoice = terminal_read_int();
+    int sizeChoice;
+    if (!terminal_read_int(&sizeChoice)) return;
     while (sizeChoice < 1 || sizeChoice > 2) {
-        if (sizeChoice == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        sizeChoice = terminal_read_int();
+        if (!terminal_read_int(&sizeChoice)) return;
     }
 
     if (sizeChoice == 1) {
@@ -183,34 +184,25 @@ void gameInputs(GameState *game, GameConfig *config)
         game->win_length = 4;   /* classic rules, no need to ask */
     } else {
         printf("Rows (%d-%d): ", MIN_SIZE, MAX_SIZE);
-        game->rows = terminal_read_int();
+        if (!terminal_read_int(&game->rows)) return;
         while (!terminal_validate_board_size(game->rows)) {
-            if (game->rows == -1) {
-                return;
-            }
             printf("Invalid rows. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
-            game->rows = terminal_read_int();
+            if (!terminal_read_int(&game->rows)) return;
         }
 
         printf("Columns (%d-%d): ", MIN_SIZE, MAX_SIZE);
-        game->cols = terminal_read_int();
+        if (!terminal_read_int(&game->cols)) return;
         while (!terminal_validate_board_size(game->cols)) {
-            if (game->cols == -1) {
-                return;
-            }
             printf("Invalid columns. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
-            game->cols = terminal_read_int();
+            if (!terminal_read_int(&game->cols)) return;
         }
 
         printf("Win length (4 or 5): ");
-        game->win_length = terminal_read_int();
+        if (!terminal_read_int(&game->win_length)) return;
         while (game->win_length < 4 || game->win_length > 5 ||
                (game->win_length > game->rows && game->win_length > game->cols)) {
-            if (game->win_length == -1) {
-                return;
-            }
             printf("Invalid win length. Enter 4 or 5: ");
-            game->win_length = terminal_read_int();
+            if (!terminal_read_int(&game->win_length)) return;
         }
     }
 
@@ -219,13 +211,11 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. On (one bomb and one anvil each)\n");
     printf("Enter your choice: ");
 
-    int powerChoice = terminal_read_int();
+    int powerChoice;
+    if (!terminal_read_int(&powerChoice)) return;
     while (powerChoice < 1 || powerChoice > 2) {
-        if (powerChoice == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        powerChoice = terminal_read_int();
+        if (!terminal_read_int(&powerChoice)) return;
     }
     game->powerups = (powerChoice == 2);
 
@@ -234,13 +224,10 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. Human vs AI\n");
     printf("Enter your choice: ");
 
-    config->ai_mode = terminal_read_int();
+    if (!terminal_read_int(&config->ai_mode)) return;
     while (config->ai_mode < 1 || config->ai_mode > 2) {
-        if (config->ai_mode == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        config->ai_mode = terminal_read_int();
+        if (!terminal_read_int(&config->ai_mode)) return;
     }
 
     if (config->ai_mode == 2) {
@@ -250,13 +237,10 @@ void gameInputs(GameState *game, GameConfig *config)
         printf("3. Hard\n");
         printf("Enter difficulty: ");
 
-        config->ai_difficulty = terminal_read_int();
+        if (!terminal_read_int(&config->ai_difficulty)) return;
         while (config->ai_difficulty < AI_EASY || config->ai_difficulty > AI_HARD) {
-            if (config->ai_difficulty == -1) {
-                return;
-            }
             printf("Enter 1, 2, or 3: ");
-            config->ai_difficulty = terminal_read_int();
+            if (!terminal_read_int(&config->ai_difficulty)) return;
         }
     }
 
@@ -346,8 +330,25 @@ static bool playMove(GameState *game, MoveHistory *history, Move move,
 static int undosLeft(const GameState *game, const MoveHistory *history)
 {
     if (history->count < 2) return 0;
+    if (history->moves[history->count - 1].type != MOVE_NORMAL ||
+        history->moves[history->count - 2].type != MOVE_NORMAL) {
+        return 0;
+    }
     int left = rules_undo_limit(game) - history->undos_used[game->current_player];
     return left > 0 ? left : 0;
+}
+
+static void saveAfterInputClosed(const GameState *game, GameConfig *config)
+{
+    if (config->history.count == 0) {
+        printf("\nInput closed; no moves were made, so there is nothing to save.\n");
+        return;
+    }
+
+    printf("\nInput closed; saving the current game before exit.\n");
+    if (!saveGame(game, config)) {
+        printf("The current game could not be saved; unsaved progress will be lost.\n");
+    }
 }
 
 /* Takes back the current player's last move and the reply after it, so it is
@@ -403,7 +404,7 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         return;
     }
 
-    char last[192] = "";   /* what happened on the previous move */
+    char last[256] = "";   /* what happened on the previous move */
 
     while (!config->win && !config->tie) {
         /* Wipe the screen and scrollback so only one board is ever shown. */
@@ -433,8 +434,13 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         playerLabel(config, game->current_player, who, sizeof who);
         printf("%s turn:\n", who);
 
-        Move move = terminal_read_move(game, undosLeft(game, &config->history));
-        if (move.col == -1) return;              /* input closed */
+        Move move = terminal_read_move(game,
+                                       undosLeft(game, &config->history),
+                                       last, sizeof last);
+        if (move.col == -1) {
+            saveAfterInputClosed(game, config);
+            return;
+        }
         if (move.col == -2) {                    /* 0 = save and quit */
             if (!saveGame(game, config)) continue;
             printf("Exiting...\n");
@@ -446,6 +452,7 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
             }
             continue;
         }
+        if (move.col == -3) continue;
         if (!playMove(game, &config->history, move, who, last, sizeof last)) continue;
 
         terminal_clear_screen();
@@ -467,7 +474,7 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         srand((unsigned int)time(NULL));
     }
 
-    char last[192] = "";   /* what happened on the previous move */
+    char last[256] = "";   /* what happened on the previous move */
     char me[32], ai[32];
     playerLabel(config, PLAYER_ONE, me, sizeof me);
     playerLabel(config, PLAYER_TWO, ai, sizeof ai);
@@ -496,8 +503,12 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         if (game->current_player == PLAYER_ONE) {
             printf("%s turn:\n", me);
             Move move = terminal_read_move(game,
-                                           undosLeft(game, &config->history));
-            if (move.col == -1) return;          /* input closed */
+                                           undosLeft(game, &config->history),
+                                           last, sizeof last);
+            if (move.col == -1) {
+                saveAfterInputClosed(game, config);
+                return;
+            }
             if (move.col == -2) {                /* 0 = save and quit */
                 if (!saveGame(game, config)) continue;
                 printf("Exiting...\n");
@@ -510,6 +521,7 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
                 }
                 continue;
             }
+            if (move.col == -3) continue;
             if (!playMove(game, &config->history, move, me, last, sizeof last)) continue;
         } else {
             printf("%s turn:\n", ai);
@@ -539,42 +551,6 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
                 if (!playMove(game, &config->history, move, ai, last, sizeof last)) continue;
             }
         }
-    }
-}
-
-/* Adds a finished game to the leaderboard: points, wins/losses/draws and
- * win streaks for each human player. The Computer isn't ranked. */
-static void recordResults(const GameState *game, const GameConfig *config)
-{
-    int winner = rules_check_winner(game);
-    bool draw = config->tie || winner == 3 || winner == 0;
-    int multiplier = config->ai_mode == 2 ? config->ai_difficulty : 1;
-    int humans = config->ai_mode == 2 ? 1 : 2;
-
-    printf("\n");
-    for (int p = PLAYER_ONE; p <= humans; p++) {
-        int result = draw ? RESULT_DRAW
-                   : winner == p ? RESULT_WIN : RESULT_LOSS;
-        int points = 0;
-        char explain[96] = "";
-        if (result == RESULT_WIN) {
-            points = stats_win_points(game, multiplier,
-                                      config->history.undos_used[p],
-                                      explain, sizeof explain);
-        } else if (result == RESULT_DRAW) {
-            points = DRAW_POINTS;
-        }
-
-        PlayerStats ps;
-        if (!stats_record(LEADERBOARD_FILE, config->names[p], result, points,
-                          &ps)) {
-            printf("Couldn't update the leaderboard.\n");
-            continue;
-        }
-        printf("%s: +%d points", config->names[p], points);
-        if (explain[0]) printf("  %s", explain);
-        printf("\n   Total %d, win streak %d (best %d)\n",
-               (int)ps.score, (int)ps.current_streak, (int)ps.best_streak);
     }
 }
 
@@ -646,11 +622,11 @@ int main(void)
         recordResults(&game, &config);
 
         printf("\nPlay again?\n1. Yes\n2. No\nEnter your choice: ");
-        int again = terminal_read_int();
+        int again;
+        if (!terminal_read_int(&again)) return 0;
         while (again != 1 && again != 2) {
-            if (again == -1) return 0;
             printf("Enter 1 or 2: ");
-            again = terminal_read_int();
+            if (!terminal_read_int(&again)) return 0;
         }
         if (again == 2) {
             return 0;
