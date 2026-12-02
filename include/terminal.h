@@ -1,11 +1,14 @@
 #ifndef TERMINAL_H
 #define TERMINAL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "header.h"
 
-int terminal_read_int(void);
+/* Reads an integer into out; returns false only when input closes or out is
+ * NULL. Invalid lines are rejected and prompted again. */
+bool terminal_read_int(int *out);
 int terminal_validate_board_size(int size);
 void terminal_init_board(GameState *game);
 void terminal_print_board(const GameState *game);

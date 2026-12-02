@@ -39,6 +39,8 @@ int main(void) {
 
     assert(rules_validate_state(&game));
     assert(game.current_player == PLAYER_ONE);
+    Move opening_ai_move = find_best_move(&game, 10);
+    assert(rules_is_valid_move(&game, opening_ai_move));
 
     Move move = {0, MOVE_NORMAL};
     GameState first = {0};
@@ -84,6 +86,7 @@ int main(void) {
     GameState powerup_state = second;
     powerup_state.move_count = 3;
     powerup_state.piece_count = 1;
+    powerup_state.current_player = PLAYER_TWO;
     powerup_state.board[0][0] = P1;
     for (int r = 1; r < powerup_state.rows; r++) {
         for (int c = 0; c < powerup_state.cols; c++) {
@@ -119,6 +122,7 @@ int main(void) {
     powerup_state.board[2][6] = P1;
     powerup_state.move_count = 3;
     powerup_state.piece_count = 3;
+    powerup_state.current_player = PLAYER_TWO;
     assert(rules_validate_state(&powerup_state));
     assert(rules_is_valid_move(&powerup_state, anvil_move));
 
@@ -143,7 +147,20 @@ int main(void) {
     impossible_count.move_count++;
     impossible_count.move_count++;
     impossible_count.move_count++;
+    impossible_count.current_player = PLAYER_TWO;
     assert(!rules_validate_state(&impossible_count));
+    GameState wrong_turn = full_powerup;
+    wrong_turn.current_player = PLAYER_TWO;
+    assert(!rules_validate_state(&wrong_turn));
+    GameState too_many_powerups = {0};
+    too_many_powerups.rows = 4;
+    too_many_powerups.cols = 4;
+    too_many_powerups.win_length = 4;
+    too_many_powerups.current_player = PLAYER_ONE;
+    too_many_powerups.powerups = true;
+    too_many_powerups.bomb_used[PLAYER_ONE] = true;
+    too_many_powerups.anvil_used[PLAYER_ONE] = true;
+    assert(!rules_validate_state(&too_many_powerups));
     assert(!rules_is_valid_move(&full_powerup, (Move){0, MOVE_NORMAL}));
     assert(!rules_is_valid_move(&full_powerup, (Move){0, MOVE_BOMB}));
     assert(rules_is_valid_move(&full_powerup, (Move){0, MOVE_ANVIL}));
@@ -166,6 +183,10 @@ int main(void) {
     assert(rules_is_valid_move(&game, (Move){0, MOVE_NORMAL}));
     assert(!rules_is_valid_move(&game, (Move){-1, MOVE_NORMAL}));
 
+    GameState invalid_terminal_state = {0};
+    terminal_print_board(&invalid_terminal_state);
+    assert(terminal_read_move(&invalid_terminal_state, 0).col == -3);
+
     GameState drawn = {0};
     drawn.rows = 4;
     drawn.cols = 4;
@@ -180,9 +201,13 @@ int main(void) {
     }
     assert(rules_check_winner(&drawn) == 0);
     assert(rules_is_draw(&drawn));
+    assert(find_best_move(&drawn, 0).col == -1);
     /* With power-ups on, a full board isn't a draw while anvils are left. */
     drawn.powerups = true;
     assert(!rules_is_draw(&drawn));
+    Move full_board_ai_move = find_best_move(&drawn, 0);
+    assert(full_board_ai_move.type == MOVE_ANVIL);
+    assert(rules_is_valid_move(&drawn, full_board_ai_move));
 
     GameState horizontal = {0};
     horizontal.rows = 6;
@@ -203,6 +228,7 @@ int main(void) {
     horizontal.current_player = PLAYER_TWO;
     assert(check_winner(&horizontal) == PLAYER_ONE);
     assert(oracle_check_win(&horizontal, P1));
+    assert(find_best_move(&horizontal, 0).col == -1);
 
 
     GameState before_bomb = horizontal;
@@ -213,14 +239,14 @@ int main(void) {
     before_bomb.board[0][2] = P1;
     before_bomb.move_count = 3;
     before_bomb.piece_count = 3;
-    before_bomb.current_player = PLAYER_ONE;
+    before_bomb.current_player = PLAYER_TWO;
 
     GameState after_bomb = {0};
     assert(rules_apply_move(&before_bomb,
                             (Move){1, MOVE_BOMB}, &after_bomb));
     assert(after_bomb.piece_count == 0);
     assert(after_bomb.move_count == 4);
-    assert(after_bomb.bomb_used[PLAYER_ONE] == true);
+    assert(after_bomb.bomb_used[PLAYER_TWO] == true);
     assert(rules_validate_state(&after_bomb));
 
     return 0;

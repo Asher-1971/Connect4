@@ -12,8 +12,22 @@
 #define RECORD_SIZE   (NAME_LEN + 6 * 4)
 #define MAX_PLAYERS_SAVED 100000        /* sanity limit when loading */
 
+static bool valid_stats_name(const char *name)
+{
+    if (!name) return false;
+
+    size_t len = 0;
+    while (len < NAME_LEN && name[len] != '\0') len++;
+    if (len == 0 || len == NAME_LEN) return false;
+    for (size_t i = 0; i < len; i++) {
+        if (!isprint((unsigned char)name[i])) return false;
+    }
+    return true;
+}
+
 bool stats_same_name(const char *a, const char *b)
 {
+    if (!a || !b) return false;
     while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
         a++;
         b++;
@@ -49,8 +63,10 @@ static int32_t get32(const uint8_t *p) { int32_t v; memcpy(&v, p, 4); return v; 
 
 int stats_load(const char *path, PlayerStats **players, int *count)
 {
+    if (!players || !count) return -1;
     *players = NULL;
     *count = 0;
+    if (!path) return -1;
 
     FILE *fp = fopen(path, "rb");
     if (!fp) return 0;
@@ -102,6 +118,11 @@ int stats_load(const char *path, PlayerStats **players, int *count)
     for (int i = 0; i < n; i++, p += RECORD_SIZE) {
         memcpy(list[i].name, p, NAME_LEN);
         list[i].name[NAME_LEN - 1] = '\0';
+        if (!valid_stats_name(list[i].name)) {
+            free(list);
+            free(buf);
+            return -1;
+        }
         list[i].score = get32(p + NAME_LEN);
         list[i].wins = get32(p + NAME_LEN + 4);
         list[i].losses = get32(p + NAME_LEN + 8);
@@ -118,7 +139,11 @@ int stats_load(const char *path, PlayerStats **players, int *count)
 
 int stats_save(const char *path, const PlayerStats *players, int count)
 {
-    if (!path || count < 0 || (count > 0 && !players)) return 0;
+    if (!path || count < 0 || count > MAX_PLAYERS_SAVED ||
+        (count > 0 && !players)) return 0;
+    for (int i = 0; i < count; i++) {
+        if (!valid_stats_name(players[i].name)) return 0;
+    }
 
     size_t len = STATS_HEADER + (size_t)count * RECORD_SIZE + 4;
     uint8_t *buf = calloc(len, 1);
@@ -129,7 +154,13 @@ int stats_save(const char *path, const PlayerStats *players, int count)
     put32(buf + 5, count);
     uint8_t *p = buf + STATS_HEADER;
     for (int i = 0; i < count; i++, p += RECORD_SIZE) {
-        memcpy(p, players[i].name, strlen(players[i].name));
+        const char *name_end = memchr(players[i].name, '\0', NAME_LEN);
+        if (!name_end) {
+            free(buf);
+            return 0;
+        }
+        size_t name_len = (size_t)(name_end - players[i].name);
+        memcpy(p, players[i].name, name_len);
         put32(p + NAME_LEN, players[i].score);
         put32(p + NAME_LEN + 4, players[i].wins);
         put32(p + NAME_LEN + 8, players[i].losses);
@@ -161,6 +192,12 @@ int stats_save(const char *path, const PlayerStats *players, int count)
 int stats_record(const char *path, const char *name, int result, int points,
                  PlayerStats *out)
 {
+    if (!path || !valid_stats_name(name) ||
+        (result != RESULT_WIN && result != RESULT_LOSS &&
+         result != RESULT_DRAW) || points < 0) {
+        return 0;
+    }
+
     PlayerStats *players;
     int count;
     if (stats_load(path, &players, &count) == -1) {

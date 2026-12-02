@@ -15,6 +15,10 @@ bool rules_validate_state(const GameState *state) {
         return false;
     }
 
+    int expected_player = (state->move_count % 2 == 0)
+        ? PLAYER_ONE : PLAYER_TWO;
+    if (state->current_player != expected_player) return false;
+
     int piece_count = 0;
     int p1_count = 0;
     int p2_count = 0;
@@ -47,14 +51,22 @@ bool rules_validate_state(const GameState *state) {
         int powerups_used = 0;
         int max_removed = 0;
         for (int p = PLAYER_ONE; p <= PLAYER_TWO; p++) {
+            int player_moves = state->move_count / 2;
+            if (p == PLAYER_ONE && state->move_count % 2 != 0) {
+                player_moves++;
+            }
+            int player_powerups = 0;
             if (state->bomb_used[p]) {
                 powerups_used++;
+                player_powerups++;
                 max_removed += 8;
             }
             if (state->anvil_used[p]) {
                 powerups_used++;
+                player_powerups++;
                 max_removed += state->rows;
             }
+            if (player_powerups > player_moves) return false;
         }
         if (state->move_count > state->piece_count + max_removed + powerups_used) {
             return false;

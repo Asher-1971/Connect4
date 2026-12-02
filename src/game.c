@@ -101,11 +101,11 @@ int loadGame(GameState *game, GameConfig *config)
     }
     printf("0. Start a new game\nEnter your choice: ");
 
-    int choice = terminal_read_int();
+    int choice;
+    if (!terminal_read_int(&choice)) return 0;
     while (choice < 0 || choice > count) {
-        if (choice == -1) return 0;
         printf("Enter 0-%d: ", count);
-        choice = terminal_read_int();
+        if (!terminal_read_int(&choice)) return 0;
     }
     if (choice == 0) return 0;
 
@@ -137,13 +137,10 @@ void gameInputs(GameState *game, GameConfig *config)
         printf("0. Exit\n");
         printf("Enter your choice: ");
 
-        config->menu_choice = terminal_read_int();
+        if (!terminal_read_int(&config->menu_choice)) return;
         while (config->menu_choice < 0 || config->menu_choice > 3) {
-            if (config->menu_choice == -1) {
-                return;
-            }
             printf("Enter 0-3: ");
-            config->menu_choice = terminal_read_int();
+            if (!terminal_read_int(&config->menu_choice)) return;
         }
         if (config->menu_choice == 0) {
             return;
@@ -168,13 +165,11 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. Custom size\n");
     printf("Enter your choice: ");
 
-    int sizeChoice = terminal_read_int();
+    int sizeChoice;
+    if (!terminal_read_int(&sizeChoice)) return;
     while (sizeChoice < 1 || sizeChoice > 2) {
-        if (sizeChoice == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        sizeChoice = terminal_read_int();
+        if (!terminal_read_int(&sizeChoice)) return;
     }
 
     if (sizeChoice == 1) {
@@ -183,34 +178,25 @@ void gameInputs(GameState *game, GameConfig *config)
         game->win_length = 4;   /* classic rules, no need to ask */
     } else {
         printf("Rows (%d-%d): ", MIN_SIZE, MAX_SIZE);
-        game->rows = terminal_read_int();
+        if (!terminal_read_int(&game->rows)) return;
         while (!terminal_validate_board_size(game->rows)) {
-            if (game->rows == -1) {
-                return;
-            }
             printf("Invalid rows. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
-            game->rows = terminal_read_int();
+            if (!terminal_read_int(&game->rows)) return;
         }
 
         printf("Columns (%d-%d): ", MIN_SIZE, MAX_SIZE);
-        game->cols = terminal_read_int();
+        if (!terminal_read_int(&game->cols)) return;
         while (!terminal_validate_board_size(game->cols)) {
-            if (game->cols == -1) {
-                return;
-            }
             printf("Invalid columns. Enter %d-%d: ", MIN_SIZE, MAX_SIZE);
-            game->cols = terminal_read_int();
+            if (!terminal_read_int(&game->cols)) return;
         }
 
         printf("Win length (4 or 5): ");
-        game->win_length = terminal_read_int();
+        if (!terminal_read_int(&game->win_length)) return;
         while (game->win_length < 4 || game->win_length > 5 ||
                (game->win_length > game->rows && game->win_length > game->cols)) {
-            if (game->win_length == -1) {
-                return;
-            }
             printf("Invalid win length. Enter 4 or 5: ");
-            game->win_length = terminal_read_int();
+            if (!terminal_read_int(&game->win_length)) return;
         }
     }
 
@@ -219,13 +205,11 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. On (one bomb and one anvil each)\n");
     printf("Enter your choice: ");
 
-    int powerChoice = terminal_read_int();
+    int powerChoice;
+    if (!terminal_read_int(&powerChoice)) return;
     while (powerChoice < 1 || powerChoice > 2) {
-        if (powerChoice == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        powerChoice = terminal_read_int();
+        if (!terminal_read_int(&powerChoice)) return;
     }
     game->powerups = (powerChoice == 2);
 
@@ -234,13 +218,10 @@ void gameInputs(GameState *game, GameConfig *config)
     printf("2. Human vs AI\n");
     printf("Enter your choice: ");
 
-    config->ai_mode = terminal_read_int();
+    if (!terminal_read_int(&config->ai_mode)) return;
     while (config->ai_mode < 1 || config->ai_mode > 2) {
-        if (config->ai_mode == -1) {
-            return;
-        }
         printf("Enter 1 or 2: ");
-        config->ai_mode = terminal_read_int();
+        if (!terminal_read_int(&config->ai_mode)) return;
     }
 
     if (config->ai_mode == 2) {
@@ -250,13 +231,10 @@ void gameInputs(GameState *game, GameConfig *config)
         printf("3. Hard\n");
         printf("Enter difficulty: ");
 
-        config->ai_difficulty = terminal_read_int();
+        if (!terminal_read_int(&config->ai_difficulty)) return;
         while (config->ai_difficulty < AI_EASY || config->ai_difficulty > AI_HARD) {
-            if (config->ai_difficulty == -1) {
-                return;
-            }
             printf("Enter 1, 2, or 3: ");
-            config->ai_difficulty = terminal_read_int();
+            if (!terminal_read_int(&config->ai_difficulty)) return;
         }
     }
 
@@ -404,7 +382,7 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         return;
     }
 
-    char last[192] = "";   /* what happened on the previous move */
+    char last[256] = "";   /* what happened on the previous move */
 
     while (!config->win && !config->tie) {
         /* Wipe the screen and scrollback so only one board is ever shown. */
@@ -460,7 +438,7 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         srand((unsigned int)time(NULL));
     }
 
-    char last[192] = "";   /* what happened on the previous move */
+    char last[256] = "";   /* what happened on the previous move */
     char me[32], ai[32];
     playerLabel(config, PLAYER_ONE, me, sizeof me);
     playerLabel(config, PLAYER_TWO, ai, sizeof ai);
@@ -595,11 +573,11 @@ int main(void)
         recordResults(&game, &config);
 
         printf("\nPlay again?\n1. Yes\n2. No\nEnter your choice: ");
-        int again = terminal_read_int();
+        int again;
+        if (!terminal_read_int(&again)) return 0;
         while (again != 1 && again != 2) {
-            if (again == -1) return 0;
             printf("Enter 1 or 2: ");
-            again = terminal_read_int();
+            if (!terminal_read_int(&again)) return 0;
         }
         if (again == 2) {
             return 0;

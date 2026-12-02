@@ -33,6 +33,11 @@ int main()
     int count;
     assert(stats_load(TEST_FILE, &list, &count) == 0 && count == 0);
 
+    PlayerStats invalid_name = {0};
+    memset(invalid_name.name, 'x', sizeof invalid_name.name);
+    assert(!stats_save(TEST_FILE, &invalid_name, 1));
+    assert(stats_record(TEST_FILE, NULL, RESULT_WIN, 1, NULL) == 0);
+
     /* Streaks: win, win, draw keeps it, loss resets it, best stays. */
     PlayerStats ps;
     assert(stats_record(TEST_FILE, "Ali", RESULT_WIN, 100, &ps));

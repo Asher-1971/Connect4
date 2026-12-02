@@ -12,17 +12,19 @@
 #include "terminal.h"
 #include "rules.h"
 
-int terminal_read_int(void) {
+bool terminal_read_int(int *out) {
+    if (!out) return false;
+
     char input[128];
 
     while (1) {
         if (!fgets(input, sizeof input, stdin)) {
-            return -1;
+            return false;
         }
         if (!strchr(input, '\n')) {
             int ch;
             while ((ch = getchar()) != '\n' && ch != EOF) {}
-            if (ch == EOF) return -1;
+            if (ch == EOF) return false;
             printf("enter a valid number: ");
             continue;
         }
@@ -41,7 +43,8 @@ int terminal_read_int(void) {
             printf("enter a valid number: ");
             continue;
         }
-        return (int)value;
+        *out = (int)value;
+        return true;
     }
 }
 
@@ -70,7 +73,10 @@ void terminal_init_board(GameState *game) {
 }
 
 void terminal_print_board(const GameState *game) {
-    if (!game) return;
+    if (!game || game->rows < MIN_SIZE || game->rows > MAX_SIZE ||
+        game->cols < MIN_SIZE || game->cols > MAX_SIZE) {
+        return;
+    }
 
     //Two-digit column numbers need wider cells so pieces stay lined up//
     int width = game->cols > 9 ? 3 : 2;
@@ -125,6 +131,8 @@ static char *read_line(char *buf, size_t size) {
 }
 
 int terminal_read_name(char *out, size_t size, const char *fallback) {
+    if (!out || size == 0 || !fallback) return 0;
+
     char line[128];
     while (1) {
         char *input = read_line(line, sizeof line);
@@ -151,7 +159,11 @@ Move terminal_read_move(const GameState *game, int undos_left) {
     // col -1 = input closed, -2 = save and quit, -3 = invalid, try again,- -4 = undo (only offered when undos_left > 0)//
     Move closed = {-1, MOVE_NORMAL};
     Move invalid = {-3, MOVE_NORMAL};
-    if (!game) return closed;
+    if (!game) return invalid;
+    if (!rules_validate_state(game)) {
+        printf("Cannot read a move from an invalid game state.\n");
+        return invalid;
+    }
 
     int p = game->current_player;
     bool bomb_left = game->powerups && !game->bomb_used[p];
@@ -191,8 +203,7 @@ Move terminal_read_move(const GameState *game, int undos_left) {
         type = (key == 'b') ? MOVE_BOMB : MOVE_ANVIL;
         printf("%s ready. Column (1-%d), or 0 to cancel: ",
                key == 'b' ? "Bomb" : "Anvil", game->cols);
-        column = terminal_read_int();
-        if (column == -1) return closed;
+        if (!terminal_read_int(&column)) return closed;
         if (column == 0) return invalid;          //ask again//
     } else {
         //A plain number: a normal disc, or 0 to save.//

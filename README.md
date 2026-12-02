@@ -100,6 +100,9 @@ gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_saveload.c src
 
 gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_stats.c src\stats.c src\saveload.c src\rules.c -o test-stats.exe
 .\test-stats.exe
+
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_terminal_input.c src\terminal.c src\rules.c -o test-terminal-input.exe
+.\test-terminal-input.exe
 ```
 
 #### Linux and macOS
@@ -118,6 +121,9 @@ gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_saveload.c src
 
 gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_stats.c src/stats.c src/saveload.c src/rules.c -o test-stats
 ./test-stats
+
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_terminal_input.c src/terminal.c src/rules.c -o test-terminal-input
+./test-terminal-input
 ```
 
 Clang users can substitute `clang` for `gcc`. From a Linux/macOS shell, use
