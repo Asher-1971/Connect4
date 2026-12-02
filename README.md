@@ -76,27 +76,29 @@ git clone [https://github.com/Asher-1971/Connect4](https://github.com/Asher-1971
 cd Connect4
 ```
 
-The project is organized into `include/`, `src/`, and `tests/`.
+The project is organized into `include/`, `src/`, and `tests/`. Power-ups
+are selected at runtime in the new-game menu; they are not controlled by a
+compile-time macro.
 
 #### Windows (PowerShell)
 
 Build and run:
 
 ```powershell
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude src\game.c src\stats.c src\module3.c src\saveload.c src\rules.c src\terminal.c -o connect4.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src\game.c src\stats.c src\module3.c src\saveload.c src\rules.c src\terminal.c -o connect4.exe
 .\connect4.exe
 ```
 
 Build and run all test programs:
 
 ```powershell
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests\test_canonical_state.c src\module3.c src\rules.c src\terminal.c -o test-rules.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_canonical_state.c src\module3.c src\rules.c src\terminal.c -o test-rules.exe
 .\test-rules.exe
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests\test_saveload.c src\saveload.c src\rules.c src\terminal.c -o test-saveload.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_saveload.c src\saveload.c src\rules.c src\terminal.c -o test-saveload.exe
 .\test-saveload.exe
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests\test_stats.c src\stats.c src\saveload.c src\rules.c -o test-stats.exe
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests\test_stats.c src\stats.c src\saveload.c src\rules.c -o test-stats.exe
 .\test-stats.exe
 ```
 
@@ -105,16 +107,16 @@ gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests
 Use forward slashes and omit `.exe`:
 
 ```bash
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude src/game.c src/stats.c src/module3.c src/saveload.c src/rules.c src/terminal.c -o connect4
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude src/game.c src/stats.c src/module3.c src/saveload.c src/rules.c src/terminal.c -o connect4
 ./connect4
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests/test_canonical_state.c src/module3.c src/rules.c src/terminal.c -o test-rules
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_canonical_state.c src/module3.c src/rules.c src/terminal.c -o test-rules
 ./test-rules
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests/test_saveload.c src/saveload.c src/rules.c src/terminal.c -o test-saveload
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_saveload.c src/saveload.c src/rules.c src/terminal.c -o test-saveload
 ./test-saveload
 
-gcc -std=c17 -Wall -Wextra -Werror -pedantic -DENABLE_POWERUPS=0 -Iinclude tests/test_stats.c src/stats.c src/saveload.c src/rules.c -o test-stats
+gcc -std=c17 -Wall -Wextra -Werror -pedantic -Iinclude tests/test_stats.c src/stats.c src/saveload.c src/rules.c -o test-stats
 ./test-stats
 ```
 
