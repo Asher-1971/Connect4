@@ -69,9 +69,15 @@ int loadGame(GameState *game, GameConfig *config)
         char path[64];
         SaveInfo info;
         save_slot_path(s, path, sizeof path);
-        if (load_game_file(path, &info.game, &info.history, info.names,
-                           &info.ai_mode, &info.ai_difficulty, &info.saved_at) != 1) {
-            continue;   /* empty or corrupted slot */
+        int status = load_game_file(path, &info.game, &info.history, info.names,
+                                    &info.ai_mode, &info.ai_difficulty,
+                                    &info.saved_at);
+        if (status != 1) {
+            if (status == -1) {
+                printf("Warning: save slot %d is damaged or incompatible; skipping it.\n",
+                       s);
+            }
+            continue;
         }
         info.slot = s;
         int i = count++;
@@ -309,6 +315,10 @@ static bool playMove(GameState *game, MoveHistory *history, Move move,
 static int undosLeft(const GameState *game, const MoveHistory *history)
 {
     if (history->count < 2) return 0;
+    if (history->moves[history->count - 1].type != MOVE_NORMAL ||
+        history->moves[history->count - 2].type != MOVE_NORMAL) {
+        return 0;
+    }
     int left = rules_undo_limit(game) - history->undos_used[game->current_player];
     return left > 0 ? left : 0;
 }
@@ -376,6 +386,19 @@ static Move askMove(GameState *game, GameConfig *config, char *msg, size_t size)
     }
 }
 
+static void saveAfterInputClosed(const GameState *game, GameConfig *config)
+{
+    if (config->history.count == 0) {
+        printf("\nInput closed; no moves were made, so there is nothing to save.\n");
+        return;
+    }
+
+    printf("\nInput closed; saving the current game before exit.\n");
+    if (!saveGame(game, config)) {
+        printf("The current game could not be saved; unsaved progress will be lost.\n");
+    }
+}
+
 void uiHumanvsHuman(GameState *game, GameConfig *config)
 {
     if (!game || !config) {
@@ -413,7 +436,10 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         printf("%s turn:\n", who);
 
         Move move = askMove(game, config, last, sizeof last);
-        if (move.col == -1) return;              /* input closed */
+        if (move.col == -1) {
+            saveAfterInputClosed(game, config);
+            return;
+        }
         if (move.col == -2) {                    /* saved, quit */
             printf("Exiting...\n");
             return;
@@ -467,7 +493,10 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         if (game->current_player == PLAYER_ONE) {
             printf("%s turn:\n", me);
             Move move = askMove(game, config, last, sizeof last);
-            if (move.col == -1) return;          /* input closed */
+            if (move.col == -1) {
+                saveAfterInputClosed(game, config);
+                return;
+            }
             if (move.col == -2) {                /* saved, quit */
                 printf("Exiting...\n");
                 return;

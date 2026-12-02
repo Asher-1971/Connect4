@@ -61,9 +61,11 @@ int stats_win_points(const GameState *game, int multiplier, int undos_used,
     if (points < MIN_WIN_POINTS) points = MIN_WIN_POINTS;
 
     if (explain) {
+        const char *board_sign = board_bonus < 0 ? "-" : "+";
+        int board_value = board_bonus < 0 ? -board_bonus : board_bonus;
         snprintf(explain, size,
-                 "(100 + %d board + %d speed) x %d - %d for undos = %d",
-                 board_bonus, speed_bonus, multiplier,
+                 "(100 %s %d board + %d speed) x %d - %d for undos = %d",
+                 board_sign, board_value, speed_bonus, multiplier,
                  UNDO_PENALTY * undos_used, points);
     }
     return points;

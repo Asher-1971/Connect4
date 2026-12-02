@@ -21,6 +21,14 @@ int main()
     assert(stats_win_points(&g, 1, 0, NULL, 0) == 121);
     assert(stats_win_points(&g, 1, 2, NULL, 0) == 101);      /* -10 per undo */
     assert(stats_win_points(&g, 1, 50, NULL, 0) == MIN_WIN_POINTS);
+    GameState small_board = {0};
+    small_board.rows = 4;
+    small_board.cols = 4;
+    small_board.move_count = 10;
+    char small_why[96];
+    stats_win_points(&small_board, 1, 0, small_why, sizeof small_why);
+    assert(strstr(small_why, "100 - 26 board") != NULL);
+    assert(strstr(small_why, "+ -26") == NULL);
     GameState big = g;  big.rows = 10; big.cols = 10; big.move_count = 30;
     assert(stats_win_points(&big, 1, 0, NULL, 0) == 100 + 58 + 70);
 

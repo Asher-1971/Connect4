@@ -41,6 +41,7 @@ The regular Connect 4 game has certain restrictions, such as being confined to 6
 ### Saving & Progression
 - **Scoring & Best Streaks:** Points scored depend on board size, effectiveness of moves and difficulty of AI. Saves both best and all time win streaks.
 - **Saving & Loading Games:** Save unfinished games to one of five slots and resume them later. Saves include move history so the game can be validated and undo can continue after loading.
+- **Input closed during a game:** The current game is saved automatically before exit when possible.
 - **Leaderboard & History:** Save statistics on persistent storage including total wins, losses, scores, and best streaks.
 
 ---

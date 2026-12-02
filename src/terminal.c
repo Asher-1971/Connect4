@@ -25,7 +25,7 @@ bool terminal_read_int(int *out) {
             int ch;
             while ((ch = getchar()) != '\n' && ch != EOF) {}
             if (ch == EOF) return false;
-            printf("enter a valid number: ");
+            printf("Enter a valid number: ");
             continue;
         }
 
@@ -34,13 +34,13 @@ bool terminal_read_int(int *out) {
         long value = strtol(input, &end, 10);
         if (errno == ERANGE || value < INT_MIN || value > INT_MAX ||
             end == input) {
-            printf("enter a valid number: ");
+            printf("Enter a valid number: ");
             continue;
         }
 
         while (*end == ' ' || *end == '\t') end++;
         if (*end != '\n' && *end != '\r' && *end != '\0') {
-            printf("enter a valid number: ");
+            printf("Enter a valid number: ");
             continue;
         }
         *out = (int)value;
@@ -144,7 +144,9 @@ int terminal_read_name(char *out, size_t size, const char *fallback) {
         size_t len = strlen(input);
         bool ok = len < size;
         for (size_t i = 0; ok && i < len; i++) {
-            if (!isprint((unsigned char)input[i])) ok = false;
+            if (!isalnum((unsigned char)input[i]) && input[i] != ' ') {
+                ok = false;
+            }
         }
         if (ok) {
             memcpy(out, input, len + 1);
