@@ -30,7 +30,14 @@ int main(void)
     game.win_length = 4;
     game.powerups = true;
     terminal_init_board(&game);
-    Move move = terminal_read_move(&game, 0);
+    char error[128];
+    Move move = terminal_read_move(&game, 0, error, sizeof error);
+    assert(move.col == -3 && strcmp(error, "Invalid input.") == 0);
+    move = terminal_read_move(&game, 0, error, sizeof error);
+    assert(move.col == -3 && strcmp(error, "Invalid column.") == 0);
+    move = terminal_read_move(&game, 0, error, sizeof error);
+    assert(move.col == -3 && strcmp(error, "You can't undo right now.") == 0);
+    move = terminal_read_move(&game, 0, error, sizeof error);
     assert(move.col == 1 && move.type == MOVE_BOMB);
 
     GameState full_column = {0};
@@ -43,10 +50,12 @@ int main(void)
     }
     full_column.move_count = full_column.rows;
     full_column.piece_count = full_column.rows;
-    move = terminal_read_move(&full_column, 0);
+    move = terminal_read_move(&full_column, 0, error, sizeof error);
+    assert(move.col == -3 && strcmp(error, "That column is full.") == 0);
+    move = terminal_read_move(&full_column, 0, error, sizeof error);
     assert(move.col == 1 && move.type == MOVE_NORMAL);
 
-    move = terminal_read_move(&game, 0);
+    move = terminal_read_move(&game, 0, error, sizeof error);
     assert(move.col == -1);
 
     assert(!terminal_read_int(&value));

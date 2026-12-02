@@ -434,7 +434,9 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         playerLabel(config, game->current_player, who, sizeof who);
         printf("%s turn:\n", who);
 
-        Move move = terminal_read_move(game, undosLeft(game, &config->history));
+        Move move = terminal_read_move(game,
+                                       undosLeft(game, &config->history),
+                                       last, sizeof last);
         if (move.col == -1) {
             saveAfterInputClosed(game, config);
             return;
@@ -450,6 +452,7 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
             }
             continue;
         }
+        if (move.col == -3) continue;
         if (!playMove(game, &config->history, move, who, last, sizeof last)) continue;
 
         terminal_clear_screen();
@@ -500,7 +503,8 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
         if (game->current_player == PLAYER_ONE) {
             printf("%s turn:\n", me);
             Move move = terminal_read_move(game,
-                                           undosLeft(game, &config->history));
+                                           undosLeft(game, &config->history),
+                                           last, sizeof last);
             if (move.col == -1) {
                 saveAfterInputClosed(game, config);
                 return;
@@ -517,6 +521,7 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
                 }
                 continue;
             }
+            if (move.col == -3) continue;
             if (!playMove(game, &config->history, move, me, last, sizeof last)) continue;
         } else {
             printf("%s turn:\n", ai);

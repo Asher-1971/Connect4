@@ -159,14 +159,24 @@ int terminal_read_name(char *out, size_t size, const char *fallback) {
     }
 }
 
-Move terminal_read_move(const GameState *game, int undos_left) {
+static void set_move_error(char *error, size_t error_size, const char *message)
+{
+    if (error && error_size > 0) {
+        snprintf(error, error_size, "%s", message);
+    }
+}
+
+Move terminal_read_move(const GameState *game, int undos_left,
+                        char *error, size_t error_size) {
     /* col -1 = input closed, -2 = save and quit, -3 = invalid, try again,
      * -4 = undo (only offered when undos_left > 0) */
     Move closed = {-1, MOVE_NORMAL};
     Move invalid = {-3, MOVE_NORMAL};
+    if (error && error_size > 0) error[0] = '\0';
     if (!game) return invalid;
     if (!rules_validate_state(game)) {
-        printf("Cannot read a move from an invalid game state.\n");
+        set_move_error(error, error_size,
+                       "Cannot read a move from an invalid game state.");
         return invalid;
     }
 
@@ -175,47 +185,54 @@ Move terminal_read_move(const GameState *game, int undos_left) {
     bool bomb_left = game->powerups && !game->bomb_used[p];
     bool anvil_left = game->powerups && !game->anvil_used[p];
 
-    MoveType type;
+    MoveType type = MOVE_NORMAL;
     int column;
     char line[128];
     char *input;
-    char key;
-
-retry_prompt:
-    type = MOVE_NORMAL;
     printf("Enter a column (1-%d)", game->cols);
     if (bomb_left) printf(", b = bomb");
     if (anvil_left) printf(", a = anvil");
     if (undos_left > 0) printf(", u = undo (%d left)", undos_left);
     printf(", 0 = save and quit: ");
-
     input = read_line(line, sizeof line);
     if (!input) return closed;
 
-    key = (char)tolower((unsigned char)input[0]);
+    char key = (char)tolower((unsigned char)input[0]);
 
     if (input[0] != '\0' && input[1] == '\0' && key == 'u') {
         if (undos_left > 0) return (Move){-4, MOVE_NORMAL};
-        printf("You can't undo right now.\n");
-        goto retry_prompt;
+        set_move_error(error, error_size, "You can't undo right now.");
+        return invalid;
     }
 
     if (input[0] != '\0' && input[1] == '\0' && (key == 'b' || key == 'a')) {
         /* Power-up picked first: check it's available, then ask the column. */
         if (!game->powerups) {
-            printf("Power-ups are off in this game.\n");
-            goto retry_prompt;
+            set_move_error(error, error_size, "Power-ups are off in this game.");
+            return invalid;
         }
         if ((key == 'b' && !bomb_left) || (key == 'a' && !anvil_left)) {
-            printf("You've already used your %s.\n",
-                   key == 'b' ? "bomb" : "anvil");
-            goto retry_prompt;
+            char message[64];
+            snprintf(message, sizeof message, "You've already used your %s.",
+                     key == 'b' ? "bomb" : "anvil");
+            set_move_error(error, error_size, message);
+            return invalid;
         }
         type = (key == 'b') ? MOVE_BOMB : MOVE_ANVIL;
         printf("%s ready. Column (1-%d), or 0 to cancel: ",
                key == 'b' ? "Bomb" : "Anvil", game->cols);
-        if (!terminal_read_int(&column)) return closed;
-        if (column == 0) goto retry_prompt;
+        input = read_line(line, sizeof line);
+        if (!input) return closed;
+        char *end;
+        errno = 0;
+        long value = strtol(input, &end, 10);
+        if (errno == ERANGE || value < INT_MIN || value > INT_MAX ||
+            end == input || *end != '\0') {
+            set_move_error(error, error_size, "Invalid input.");
+            return invalid;
+        }
+        column = (int)value;
+        if (column == 0) return invalid;
     } else {
         /* A plain number: a normal disc, or 0 to save. */
         char *end;
@@ -223,26 +240,24 @@ retry_prompt:
         long value = strtol(input, &end, 10);
         if (end == input || *end != '\0' || errno == ERANGE ||
             value < 0 || value > INT_MAX) {
-            printf("Invalid input.\n");
-            goto retry_prompt;
+            set_move_error(error, error_size, "Invalid input.");
+            return invalid;
         }
         column = (int)value;
         if (column == 0) return (Move){-2, MOVE_NORMAL};
     }
 
     if (column < 1 || column > game->cols) {
-        printf("Invalid column.\n");
-        goto retry_prompt;
+        set_move_error(error, error_size, "Invalid column.");
+        return invalid;
     }
 
     Move move = {column - 1, type};
     if (!rules_is_valid_move(game, move)) {
         /* An anvil works on any column, so only these two can fail here. */
-        printf(type == MOVE_BOMB ? "A bomb needs a column that isn't full.\n"
-                                 : "That column is full.\n");
-        if (game->board[game->rows - 1][column - 1] != EMPTY) {
-            goto retry_prompt;
-        }
+        set_move_error(error, error_size, type == MOVE_BOMB
+                           ? "A bomb needs a column that isn't full."
+                           : "That column is full.");
         return invalid;
     }
     return move;

@@ -185,7 +185,10 @@ int main(void) {
 
     GameState invalid_terminal_state = {0};
     terminal_print_board(&invalid_terminal_state);
-    assert(terminal_read_move(&invalid_terminal_state, 0).col == -3);
+    char terminal_error[128];
+    assert(terminal_read_move(&invalid_terminal_state, 0, terminal_error,
+                              sizeof terminal_error).col == -3);
+    assert(terminal_error[0] != '\0');
 
     GameState drawn = {0};
     drawn.rows = 4;
