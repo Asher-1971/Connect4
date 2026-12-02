@@ -11,7 +11,8 @@ int main(void)
 {
     FILE *file = fopen(TEST_FILE, "w");
     assert(file != NULL);
-    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\nb\n2\n1\n2\na\n", file);
+    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\nx\n99\nu\nb\n2\n1\n2\na\n",
+          file);
     assert(fclose(file) == 0);
 
     assert(freopen(TEST_FILE, "r", stdin) != NULL);

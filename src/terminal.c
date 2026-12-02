@@ -197,25 +197,25 @@ retry_prompt:
     if (input[0] != '\0' && input[1] == '\0' && key == 'u') {
         if (undos_left > 0) return (Move){-4, MOVE_NORMAL};
         printf("You can't undo right now.\n");
-        return invalid;
+        goto retry_prompt;
     }
 
     if (input[0] != '\0' && input[1] == '\0' && (key == 'b' || key == 'a')) {
         /* Power-up picked first: check it's available, then ask the column. */
         if (!game->powerups) {
             printf("Power-ups are off in this game.\n");
-            return invalid;
+            goto retry_prompt;
         }
         if ((key == 'b' && !bomb_left) || (key == 'a' && !anvil_left)) {
             printf("You've already used your %s.\n",
                    key == 'b' ? "bomb" : "anvil");
-            return invalid;
+            goto retry_prompt;
         }
         type = (key == 'b') ? MOVE_BOMB : MOVE_ANVIL;
         printf("%s ready. Column (1-%d), or 0 to cancel: ",
                key == 'b' ? "Bomb" : "Anvil", game->cols);
         if (!terminal_read_int(&column)) return closed;
-        if (column == 0) return invalid;          /* cancelled: ask again */
+        if (column == 0) goto retry_prompt;
     } else {
         /* A plain number: a normal disc, or 0 to save. */
         char *end;
@@ -224,7 +224,7 @@ retry_prompt:
         if (end == input || *end != '\0' || errno == ERANGE ||
             value < 0 || value > INT_MAX) {
             printf("Invalid input.\n");
-            return invalid;
+            goto retry_prompt;
         }
         column = (int)value;
         if (column == 0) return (Move){-2, MOVE_NORMAL};
@@ -232,7 +232,7 @@ retry_prompt:
 
     if (column < 1 || column > game->cols) {
         printf("Invalid column.\n");
-        return invalid;
+        goto retry_prompt;
     }
 
     Move move = {column - 1, type};

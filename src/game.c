@@ -338,6 +338,19 @@ static int undosLeft(const GameState *game, const MoveHistory *history)
     return left > 0 ? left : 0;
 }
 
+static void saveAfterInputClosed(const GameState *game, GameConfig *config)
+{
+    if (config->history.count == 0) {
+        printf("\nInput closed; no moves were made, so there is nothing to save.\n");
+        return;
+    }
+
+    printf("\nInput closed; saving the current game before exit.\n");
+    if (!saveGame(game, config)) {
+        printf("The current game could not be saved; unsaved progress will be lost.\n");
+    }
+}
+
 /* Takes back the current player's last move and the reply after it, so it is
  * their turn again in the position before their move. Power-ups can't be
  * taken back. Returns false (and changes nothing) if the undo isn't allowed. */
@@ -422,7 +435,10 @@ void uiHumanvsHuman(GameState *game, GameConfig *config)
         printf("%s turn:\n", who);
 
         Move move = terminal_read_move(game, undosLeft(game, &config->history));
-        if (move.col == -1) return;              /* input closed */
+        if (move.col == -1) {
+            saveAfterInputClosed(game, config);
+            return;
+        }
         if (move.col == -2) {                    /* 0 = save and quit */
             if (!saveGame(game, config)) continue;
             printf("Exiting...\n");
@@ -485,7 +501,10 @@ void uiHumanvsAI(GameState *game, GameConfig *config)
             printf("%s turn:\n", me);
             Move move = terminal_read_move(game,
                                            undosLeft(game, &config->history));
-            if (move.col == -1) return;          /* input closed */
+            if (move.col == -1) {
+                saveAfterInputClosed(game, config);
+                return;
+            }
             if (move.col == -2) {                /* 0 = save and quit */
                 if (!saveGame(game, config)) continue;
                 printf("Exiting...\n");
