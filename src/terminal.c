@@ -209,8 +209,7 @@ Move terminal_read_move(const GameState *game, int undos_left) {
         type = (key == 'b') ? MOVE_BOMB : MOVE_ANVIL;
         printf("%s ready. Column (1-%d), or 0 to cancel: ",
                key == 'b' ? "Bomb" : "Anvil", game->cols);
-        column = terminal_read_int();
-        if (column == -1) return closed;
+        if (!terminal_read_int(&column)) return closed;
         if (column == 0) return invalid;          /* cancelled: ask again */
     } else {
         /* A plain number: a normal disc, or 0 to save. */

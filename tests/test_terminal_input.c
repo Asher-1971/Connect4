@@ -11,7 +11,7 @@ int main(void)
 {
     FILE *file = fopen(TEST_FILE, "w");
     assert(file != NULL);
-    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\n", file);
+    fputs("\ninvalid\n-1\n42\nAlice@1\nAlice 1\nb\n2\na\n", file);
     assert(fclose(file) == 0);
 
     assert(freopen(TEST_FILE, "r", stdin) != NULL);
@@ -22,6 +22,18 @@ int main(void)
     char name[16];
     assert(terminal_read_name(name, sizeof name, "Player"));
     assert(strcmp(name, "Alice 1") == 0);
+
+    GameState game = {0};
+    game.rows = 6;
+    game.cols = 7;
+    game.win_length = 4;
+    game.powerups = true;
+    terminal_init_board(&game);
+    Move move = terminal_read_move(&game, 0);
+    assert(move.col == 1 && move.type == MOVE_BOMB);
+    move = terminal_read_move(&game, 0);
+    assert(move.col == -1);
+
     assert(!terminal_read_int(&value));
 
     assert(fclose(stdin) == 0);
